@@ -4,8 +4,10 @@ For every Hormuz chip (data/hormuz_to_label/images, 512 x 512 px at 10 m = 5.1 x
 Faster R-CNN is run step by step and each intermediate result is saved:
 
     1. input        the RGB chip, upsampled 512 -> 800 px inside the model
-    2. features     what the ResNet-50 + FPN backbone responds to: the channel-wise L2 norm of the
-                    finest FPN level (stride 4), as a heatmap PNG
+    2. objectness   where the network thinks a ship might be: the region proposal network's
+                    objectness score (sigmoid, best anchor) at every position, max over the FPN
+                    levels, as a heatmap PNG. Unlike raw feature strength it ignores land, cloud
+                    and tile seams.
     3. proposals    the region proposal network's top candidate boxes ("something might be here")
     4. detections   the box head's final boxes and scores, kept down to a score of 0.05 so the
                     presentation can move the score cutoff live
@@ -40,6 +42,7 @@ def main():
     args = ap.parse_args()
 
     import torch
+    import torch.nn.functional as F
     from matplotlib import colormaps
     from PIL import Image
 
@@ -79,9 +82,10 @@ def main():
         keep = dets["scores"] >= args.min_score
         boxes, scores = dets["boxes"][keep].numpy(), dets["scores"][keep].numpy()
 
-        f0 = feats["0"][0]                                    # (256, H/4, W/4) at the 800-px scale
-        heat = torch.linalg.vector_norm(f0, dim=0).numpy()
-        heat = (heat - np.percentile(heat, 1)) / max(np.percentile(heat, 99.5) - np.percentile(heat, 1), 1e-6)
+        objectness, _ = model.rpn.head(list(feats.values()))   # per level: (1, anchors, H, W) logits
+        size = objectness[0].shape[-2:]
+        heat = torch.stack([F.interpolate(o.sigmoid().amax(1, keepdim=True), size=size, mode="bilinear")
+                            for o in objectness]).amax(0)[0, 0].numpy()
         rgb = (cmap(np.clip(heat, 0, 1))[..., :3] * 255).astype(np.uint8)
         Image.fromarray(rgb).resize((w, h), Image.BILINEAR).save(out / f"heat_{r.chip}.png")
 

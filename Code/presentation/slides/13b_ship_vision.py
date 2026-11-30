@@ -45,8 +45,9 @@ else:
     steps = [
         ("input", "① What the satellite sees",
          "The RGB chip (bands B04, B03, B02). The model upsamples it to 800 px so small hulls cover more pixels."),
-        ("features", "② What the backbone lights up",
-         "ResNet-50 + FPN feature strength at 1/4 resolution. Hulls and wakes glow; open water stays dark."),
+        ("features", "② Where it smells a ship",
+         "Objectness from the region proposal network at every position (bright = likely a ship). Hulls "
+         "glow; water, land and clouds stay dark."),
         ("proposals", "③ Where it decides to look",
          f"The region proposal network's top {len(chips[chip]['proposals'])} candidate boxes: "
          "'something might be here'."),
@@ -95,7 +96,7 @@ if pts is not None:
     big = pts[pts.size_class == "large"]
     n_dates = {"before": pts.loc[pts.date < CLOSURE, "date"].nunique(),
                "after": pts.loc[pts.date >= CLOSURE, "date"].nunique()}
-    bins = 50                                                   # 50 px = 500 m cells
+    bins = 100                                                  # 100 px = 1 km cells
     xe = np.arange(0, pts.x.max() + bins, bins)
     ye = np.arange(0, pts.y.max() + bins, bins)
     grids = {}
@@ -109,7 +110,7 @@ if pts is not None:
         z = np.where(grids[period] > 0, grids[period], np.nan)
         fig.add_trace(go.Heatmap(z=z, x=(xe[:-1] + bins / 2) / 100, y=(ye[:-1] + bins / 2) / 100,
                                  colorscale="Magma", zmin=0, zmax=zmax, showscale=(i == 2),
-                                 colorbar=dict(title="Large ships<br>per image<br>per 500 m cell", thickness=12),
+                                 colorbar=dict(title="Large ships<br>per image<br>per 1 km cell", thickness=12),
                                  hovertemplate="%{z:.3f} large ships per image<extra></extra>"), row=1, col=i)
         fig.update_xaxes(title_text="km east", row=1, col=i, showgrid=False)
         fig.update_yaxes(autorange="reversed", scaleanchor=f"x{i if i > 1 else ''}", showgrid=False,
