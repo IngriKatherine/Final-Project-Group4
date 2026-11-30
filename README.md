@@ -140,6 +140,7 @@ python s04_train_detector.py --sources hormuz --init runs/ai2_coco/best.pt --epo
 python s05_detect_scenes.py --ckpt runs/hormuz_ft/best.pt --quicklook
 python s06_build_supply_series.py
 python s07_calibrate_and_export.py --ais-lag 3   # writes Code/data/processed/satellite_features.csv
+python s08_explain_detector.py                   # step-by-step detector images for the presentation (CPU ok)
 #   PortWatch API down? add --portwatch-csv data/portwatch/Daily_Chokepoints_Data.csv
 cd ..
 

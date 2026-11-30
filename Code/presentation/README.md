@@ -77,6 +77,7 @@ The browser opens at <http://localhost:8501>. If the `streamlit` command is not 
 | 11 | Ablations | Depth, width, lookback, dropout (validation vs. test) |
 | 12 | Forecast explorer | Actual vs. predicted, zoom presets, rolling RMSE, error spread, single-day inspector |
 | 13 | Ships from space | One tab per phase: image coverage per month (Phase 1); Ai2 training labels, detector metrics, training curves, score-cutoff sweep and top false positives (Phase 2); image quicklooks and the supply series, with the satellite vs. AIS comparison once PortWatch is calibrated (Phase 3) |
+| 13b | How the CNN sees ships | One Hormuz chip through Faster R-CNN step by step (image, RPN objectness, candidate boxes, final detections) with a live score-cutoff slider; zoomed ship crops before / after 28 Feb 2026; heat maps of every large ship found 2023-2026; hull-length histogram with tanker classes; the clearest day before and after |
 | 14 | 2026 forecast | Price vs. satellite supply, four input sets, 2026 skill vs. random walk, DM tests, forecast plot |
 | 15 | Conclusions | Computed verdicts, limitations, next steps, references, questions |
 | 16 | Model lab (appendix) | Live PyTorch inference: input heatmap, shock one input, sensitivity |
