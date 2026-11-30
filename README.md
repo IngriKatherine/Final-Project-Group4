@@ -45,6 +45,36 @@ satellite images of tanker traffic in the Strait of Hormuz, including through th
 All settings live in [`Code/config.yaml`](Code/config.yaml) and
 [`Code/satellite/config_satellite.yaml`](Code/satellite/config_satellite.yaml).
 
+## Satellite track: status (30 Nov 2026)
+
+The satellite track runs in three phases on the AWS GPU instance (wrapper scripts and logs are kept
+in `Code/satellite/runs/sat_jobs_scripts/` and `runs/sat_jobs_logs/`).
+
+| Phase | Scripts | Status | Result |
+|-------|---------|--------|--------|
+| 1. Images | `s01`, `s02` | Done | 1,725 Sentinel-2 tiles found; 291 usable image dates, Jan 2023 → Nov 2026 (57 GB, backed up to S3) |
+| 2. Detector on Ai2 | `s03`, `s04`, `s03b export` | Done | 177,032 Ai2 chips with 37,928 ships. Faster R-CNN (COCO-pretrained), 15k chips, 6 epochs: **validation AP 0.82**, recall 0.90, precision 0.55, F1 0.68 at a 0.5 cutoff. 300 Hormuz chips exported for labelling |
+| 3. Hormuz fine-tune, detection, series | `s03b import`, `s04`, `s05`, `s06`, `s07` | Partly done | 107,709 detections on 285 dates; supply series built (`supply_by_scene.csv`). Large ships in the transit lanes: **20.0 per image before 28 Feb 2026, 6.8 after (−66%)**. `s07` is waiting for IMF PortWatch data |
+
+**Reading the detector scores.** The F1 of 0.68 understates the detector. Ai2 labels ships as points
+and misses many: of the 48 highest-scoring "false positives" on validation, nearly all are real
+ships (`Code/satellite/figures/ai2_top_false_positives.png`). With a stricter score cutoff precision
+rises to 0.71–0.84 and the per-chip ship count becomes almost unbiased
+(`Code/satellite/runs/ai2_coco/threshold_sweep.json`). A larger network would not fix missing labels.
+
+**Still to do**
+1. Correct the 300 Hormuz chips by hand (`Code/satellite/data/hormuz_to_label/`, YOLO format), then
+   re-run Phase 3. The current `hormuz_ft` model was fine-tuned on the detector's own unchecked
+   suggestions, so its Hormuz test F1 (0.76) shows agreement with itself, not accuracy. Set
+   `HORMUZ_LABELS_CHECKED = True` in `Code/presentation/content.py` afterwards.
+2. Pick the score cutoff on the Hormuz validation chips (`inference.min_score` in
+   `config_satellite.yaml`; probably about 0.8).
+3. Calibrate against PortWatch. Its query API and daily-chokepoint download were down on
+   30 Nov 2026. When the "Daily Chokepoint Transit Calls and Trade Volume Estimates" CSV downloads,
+   save it as `Code/satellite/data/portwatch/Daily_Chokepoints_Data.csv` and run (CPU is enough):
+   `python s07_calibrate_and_export.py --ais-lag 3 --portwatch-csv data/portwatch/Daily_Chokepoints_Data.csv`.
+   This writes `Code/data/processed/satellite_features.csv` for the 2026 price models.
+
 ## Repository structure
 
 ```
@@ -104,9 +134,13 @@ pip install -r requirements_satellite.txt
 python s00_check_setup.py          # checks packages, data access and PortWatch before the long run
 python s01_search_scenes.py && python s02_download_scenes.py
 python s03_prepare_labels.py ai2 && python s04_train_detector.py --sources ai2 --tag ai2_coco
+python s03b_hormuz_chips.py export --n 300 --ckpt runs/ai2_coco/best.pt   # then correct the boxes by hand
+python s03b_hormuz_chips.py import
+python s04_train_detector.py --sources hormuz --init runs/ai2_coco/best.pt --epochs 15 --lr 0.003 --tag hormuz_ft
 python s05_detect_scenes.py --ckpt runs/hormuz_ft/best.pt --quicklook
 python s06_build_supply_series.py
-python s07_calibrate_and_export.py # writes Code/data/processed/satellite_features.csv
+python s07_calibrate_and_export.py --ais-lag 3   # writes Code/data/processed/satellite_features.csv
+#   PortWatch API down? add --portwatch-csv data/portwatch/Daily_Chokepoints_Data.csv
 cd ..
 
 # Presentation
@@ -146,7 +180,7 @@ so all models are evaluated, compared and plotted the same way:
   price + satellite supply against price + AIS supply shows whether the images carry information
   that ship tracking misses.
 
-**On AWS:** run long scripts inside `tmux` so they survive a dropped SSH connection. Finished runs are
+**On AWS:** run long scripts inside `tmux` or `screen` so they survive a dropped SSH connection. Finished runs are
 skipped on restart. Copy `Code/results/` and `Code/satellite/runs/` back before stopping the instance.
 
 ## Team and division of work

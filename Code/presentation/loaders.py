@@ -557,6 +557,125 @@ def detector_history(run: str) -> pd.DataFrame | None:
     return _csv(SAT_DIR / "runs" / run / "history.csv")
 
 
+@st.cache_data
+def scene_index() -> pd.DataFrame | None:
+    """Phase 1 (s01 + s02): one row per image date with coverage and cloud share."""
+    df = _csv(SAT_DIR / "data" / "scenes" / "scene_index.csv", parse_dates=["date"])
+    return None if df is None else df.sort_values("date")
+
+
+@st.cache_data
+def stac_item_count() -> int | None:
+    """Phase 1 (s01): Sentinel-2 tiles found over the strait before grouping them by date."""
+    df = _csv(SAT_DIR / "data" / "stac" / "scenes.csv", usecols=["id"])
+    return None if df is None else len(df)
+
+
+@st.cache_data
+def ai2_label_summary() -> dict | None:
+    """Phase 2 (s03): chips and ship boxes converted from the Ai2 Sentinel-2 vessel dataset."""
+    df = _csv(SAT_DIR / "data" / "labels" / "ai2" / "conversion_log.csv")
+    if df is None:
+        return None
+    ok = df[df.status == "ok"]
+    out = {"windows": len(df), "chips": int(ok.chips.sum()), "boxes": int(ok.boxes.sum())}
+    for split in ("train", "val"):
+        out[f"chips_{split}"] = int(ok.loc[ok.split == split, "chips"].sum())
+    return out
+
+
+@st.cache_data
+def threshold_sweep(run: str) -> pd.DataFrame | None:
+    """Validation precision / recall / count error at several score cutoffs (runs/<run>/threshold_sweep.json)."""
+    f = SAT_DIR / "runs" / run / "threshold_sweep.json"
+    if not f.exists():
+        return None
+    d = json.loads(f.read_text())
+    return pd.DataFrame([{"threshold": float(k)} | v for k, v in d.items()]).sort_values("threshold")
+
+
+@st.cache_data
+def detections_summary() -> pd.DataFrame | None:
+    """Phase 3 (s05): detected ships per date and size class."""
+    f = SAT_DIR / "data" / "detections" / "detections.csv"
+    if not f.exists():
+        return None
+    d = pd.read_csv(f, usecols=["date", "size_class", "zone_type"], parse_dates=["date"])
+    return d.groupby(["date", "size_class"]).size().unstack(fill_value=0)
+
+
+@st.cache_data
+def explain() -> dict | None:
+    """Step-by-step detector outputs per Hormuz chip (satellite/s08_explain_detector.py)."""
+    f = SAT_DIR / "figures" / "explain" / "explain.json"
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def chip_file(chip: str) -> Path:
+    return SAT_DIR / "data" / "hormuz_to_label" / "images" / f"{chip}.png"
+
+
+@st.cache_data(max_entries=64)
+def chip_view(chip: str, layer: str, cutoff: float = 0.5, scale: int = 2) -> np.ndarray:
+    """One stage of the detector drawn on a chip: input, features, proposals or detections."""
+    from PIL import Image, ImageDraw
+
+    ex = explain()["chips"][chip]
+    base = SAT_DIR / "figures" / "explain" / f"heat_{chip}.png" if layer == "features" else chip_file(chip)
+    im = Image.open(base).convert("RGB")
+    im = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+    dr = ImageDraw.Draw(im)
+    if layer == "proposals":
+        for b in ex["proposals"]:
+            dr.rectangle([v * scale for v in b], outline=(255, 214, 10), width=1)
+    elif layer == "detections":
+        for b, s in zip(ex["boxes"], ex["scores"]):
+            if s >= cutoff:
+                col = (27, 175, 122) if s >= 0.8 else (235, 104, 52)
+                x0, y0, x1, y1 = (v * scale for v in b)
+                dr.rectangle([x0 - 3, y0 - 3, x1 + 3, y1 + 3], outline=col, width=3)
+                dr.text((b[0] * scale, b[1] * scale - 14), f"{s:.2f}", fill=col)
+    return np.asarray(im)
+
+
+@st.cache_data
+def ship_crops(period: str, cutoff: float = 0.8, n: int = 12, half: int = 24, zoom: int = 4) -> list[tuple]:
+    """The n most confident detections in one period as zoomed crops: (image, caption)."""
+    from PIL import Image
+
+    ex = explain()
+    rows = [(s, chip, b, c["date"]) for chip, c in ex["chips"].items() if c["period"] == period
+            for b, s in zip(c["boxes"], c["scores"]) if s >= cutoff]
+    rows.sort(key=lambda r: -r[0])
+    out, used = [], {}
+    for s, chip, b, date in rows:
+        if used.get(chip, 0) >= 2:                      # at most two ships per chip, for variety
+            continue
+        used[chip] = used.get(chip, 0) + 1
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        im = Image.open(chip_file(chip)).convert("RGB")
+        crop = im.crop((int(cx) - half, int(cy) - half, int(cx) + half, int(cy) + half))
+        out.append((np.asarray(crop.resize((2 * half * zoom,) * 2, Image.NEAREST)), f"{date} · score {s:.2f}"))
+        if len(out) == n:
+            break
+    return out
+
+
+@st.cache_data
+def detection_points() -> pd.DataFrame | None:
+    """Every detection from s05 with its scene pixel position, size class and measured length."""
+    f = SAT_DIR / "data" / "detections" / "detections.csv"
+    if not f.exists():
+        return None
+    return pd.read_csv(f, usecols=["date", "x", "y", "score", "length_m", "size_class", "zone_type"],
+                       parse_dates=["date"])
+
+
+def quicklook(date) -> Path | None:
+    f = SAT_DIR / "figures" / "quicklooks" / f"{pd.Timestamp(date):%Y-%m-%d}.png"
+    return f if f.exists() else None
+
+
 def sat_figure(name: str) -> Path | None:
     f = SAT_DIR / "figures" / name
     return f if f.exists() else None
