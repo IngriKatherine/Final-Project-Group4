@@ -1,0 +1,198 @@
+levels.csv 2006-01-02 .. 2026-11-30; split train<=2024-12-31 val<=2025-06-30 blend<=2025-12-31 test after
+  rw_price_only done in 0s
+ARIMA(1, 1, 1): 389 origins 2025-06-03 .. 2026-11-27
+   ARIMA origin 0/389
+   ARIMA origin 100/389
+   ARIMA origin 200/389
+   ARIMA origin 300/389
+  arima_price_only done in 11s
+ARIMAX(1, 1, 1) [macro] with 12 drivers: BRENT, USD_BROAD, UST10Y, UST2Y, FEDFUNDS, BREAKEVEN10Y, DXY, GOLD, SP500, VIX, NATGAS, XLE
+   ARIMAX origin 0/389
+   ARIMAX origin 100/389
+   ARIMAX origin 200/389
+   ARIMAX origin 300/389
+  arimax_macro done in 56s
+ARIMAX(1, 1, 1) [all] with 17 drivers: BRENT, USD_BROAD, UST10Y, UST2Y, FEDFUNDS, BREAKEVEN10Y, DXY, GOLD, SP500, VIX, NATGAS, XLE, HZ_SAT_FLOW_MBD, HZ_SAT_ANCHOR_MBBL, HZ_SAT_LARGE_N, HZ_OBS_AGE_D, HZ_AIS_FLOW_MBD
+   ARIMAX origin 0/389
+   ARIMAX origin 100/389
+   ARIMAX origin 200/389
+   ARIMAX origin 300/389
+  arimax_all done in 98s
+  lstm_price_only h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  lstm_price_only h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  lstm_price_only h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  lstm_price_only h1 done in 32s
+  lstm_price_only h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  lstm_price_only h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  lstm_price_only h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  lstm_price_only h5 done in 26s
+  lstm_price_only h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  lstm_price_only h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  lstm_price_only h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  lstm_price_only h20 done in 40s
+  lstm_macro h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  lstm_macro h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  lstm_macro h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  lstm_macro h1 done in 19s
+  lstm_macro h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  lstm_macro h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  lstm_macro h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  lstm_macro h5 done in 15s
+  lstm_macro h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  lstm_macro h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  lstm_macro h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  lstm_macro h20 done in 15s
+  lstm_supply h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  lstm_supply h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  lstm_supply h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  lstm_supply h1 done in 13s
+  lstm_supply h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  lstm_supply h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  lstm_supply h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  lstm_supply h5 done in 15s
+  lstm_supply h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  lstm_supply h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  lstm_supply h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  lstm_supply h20 done in 21s
+  lstm_all h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  lstm_all h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  lstm_all h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  lstm_all h1 done in 14s
+  lstm_all h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  lstm_all h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  lstm_all h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  lstm_all h5 done in 16s
+  lstm_all h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  lstm_all h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  lstm_all h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  lstm_all h20 done in 17s
+  lstm_shap h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  lstm_shap h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  lstm_shap h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  lstm_shap h1 done in 15s
+  lstm_shap h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  lstm_shap h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  lstm_shap h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  lstm_shap h5 done in 13s
+  lstm_shap h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  lstm_shap h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  lstm_shap h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  lstm_shap h20 done in 14s
+  lstm_shap_supply h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h1 done in 13s
+  lstm_shap_supply h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h5 done in 13s
+  lstm_shap_supply h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  lstm_shap_supply h20 done in 14s
+  gru_price_only h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  gru_price_only h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  gru_price_only h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  gru_price_only h1 done in 12s
+  gru_price_only h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  gru_price_only h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  gru_price_only h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  gru_price_only h5 done in 18s
+  gru_price_only h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  gru_price_only h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  gru_price_only h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  gru_price_only h20 done in 22s
+  gru_macro h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  gru_macro h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  gru_macro h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  gru_macro h1 done in 15s
+  gru_macro h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  gru_macro h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  gru_macro h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  gru_macro h5 done in 12s
+  gru_macro h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  gru_macro h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  gru_macro h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  gru_macro h20 done in 13s
+  gru_supply h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  gru_supply h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  gru_supply h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  gru_supply h1 done in 13s
+  gru_supply h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  gru_supply h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  gru_supply h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  gru_supply h5 done in 14s
+  gru_supply h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  gru_supply h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  gru_supply h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  gru_supply h20 done in 17s
+  gru_all h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  gru_all h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  gru_all h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  gru_all h1 done in 13s
+  gru_all h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  gru_all h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  gru_all h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  gru_all h5 done in 13s
+  gru_all h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  gru_all h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  gru_all h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  gru_all h20 done in 13s
+  gru_shap h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  gru_shap h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  gru_shap h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  gru_shap h1 done in 15s
+  gru_shap h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  gru_shap h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  gru_shap h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  gru_shap h5 done in 14s
+  gru_shap h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  gru_shap h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  gru_shap h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  gru_shap h20 done in 13s
+  gru_shap_supply h1 s0: train 4925 val 129 blend+test 370 (cuda)
+  gru_shap_supply h1 s1: train 4925 val 129 blend+test 370 (cuda)
+  gru_shap_supply h1 s2: train 4925 val 129 blend+test 370 (cuda)
+  gru_shap_supply h1 done in 13s
+  gru_shap_supply h5 s0: train 4921 val 129 blend+test 370 (cuda)
+  gru_shap_supply h5 s1: train 4921 val 129 blend+test 370 (cuda)
+  gru_shap_supply h5 s2: train 4921 val 129 blend+test 370 (cuda)
+  gru_shap_supply h5 done in 13s
+  gru_shap_supply h20 s0: train 4906 val 129 blend+test 370 (cuda)
+  gru_shap_supply h20 s1: train 4906 val 129 blend+test 370 (cuda)
+  gru_shap_supply h20 s2: train 4906 val 129 blend+test 370 (cuda)
+  gru_shap_supply h20 done in 13s
+clean_ohlcv: 0 rows without close dropped, 0 opens filled, 7 high/low repaired, 13 days without volume
+6576 images (32, 60) (volume_intensity) from 2000-09-20 to 2026-11-27
+  imgcnn_volume_intensity h1 s0: train 4664 val 122 blend+test 370 (cuda)
+  imgcnn_volume_intensity h1 s1: train 4664 val 122 blend+test 370 (cuda)
+  imgcnn_volume_intensity h1 s2: train 4664 val 122 blend+test 370 (cuda)
+  imgcnn_volume_intensity h1 done in 4s
+  imgcnn_volume_intensity h5 s0: train 4945 val 129 blend+test 370 (cuda)
+  imgcnn_volume_intensity h5 s1: train 4945 val 129 blend+test 370 (cuda)
+  imgcnn_volume_intensity h5 s2: train 4945 val 129 blend+test 370 (cuda)
+  imgcnn_volume_intensity h5 done in 2s
+  imgcnn_volume_intensity h20 s0: train 4933 val 129 blend+test 370 (cuda)
+  imgcnn_volume_intensity h20 s1: train 4933 val 129 blend+test 370 (cuda)
+  imgcnn_volume_intensity h20 s2: train 4933 val 129 blend+test 370 (cuda)
+  imgcnn_volume_intensity h20 done in 2s
+h                           1      5      20
+member                                      
+arima_price_only         0.984  1.999  3.109
+arimax_all               1.020  2.003  3.109
+arimax_macro             0.973  1.989  3.113
+gru_all                  0.984  1.986  3.180
+gru_macro                0.972  2.001  3.315
+gru_price_only           0.983  1.908  3.009
+gru_shap                 0.972  1.903  3.610
+gru_shap_supply          0.989  2.077  3.592
+gru_supply               0.997  2.027  4.791
+imgcnn_volume_intensity  1.020  2.031  2.715
+lstm_all                 0.987  2.114  2.789
+lstm_macro               0.974  2.032  3.332
+lstm_price_only          0.983  1.956  3.187
+lstm_shap                0.977  2.012  3.891
+lstm_shap_supply         0.985  2.006  3.848
+lstm_supply              0.986  1.998  6.086
+rw_price_only            0.984  2.000  3.110
+EXIT=0

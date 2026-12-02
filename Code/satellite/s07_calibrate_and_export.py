@@ -95,19 +95,54 @@ def clean_portwatch(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def fit_k(x: np.ndarray, y: np.ndarray, fallback: float, min_weeks: int = 8) -> dict:
-    """Least squares through the origin y = k x, plus diagnostics.
-    With fewer than `min_weeks` usable weeks, fall back to the physical constant."""
+    """Ratio of averages k = mean(y) / mean(x): the satellite and AIS series get the same
+    2023-2025 average level. Unlike least squares through the origin it does not depend on
+    the two series moving together week to week (they barely do before 2026) and a few
+    large snapshots cannot pull it down. Diagnostics (R2, r) and the old least-squares
+    slope are kept for the report. With fewer than `min_weeks` usable weeks, fall back to
+    the physical constant."""
     m = np.isfinite(x) & np.isfinite(y)
     x, y = x[m], y[m]
-    if m.sum() < min_weeks or (x * x).sum() == 0:
+    if m.sum() < min_weeks or x.sum() == 0:
         log.warning("only %d calibration weeks - using the physical constant k = %.1f/day "
                     "(supply.fallback_k_per_day); download more 2023-2025 scenes", m.sum(), fallback)
         return dict(k=float(fallback), r2=np.nan, pearson=np.nan, n=int(m.sum()), fallback=True)
-    k = float((x * y).sum() / (x * x).sum())
+    k = float(y.mean() / x.mean())
     pred = k * x
     ss_res, ss_tot = ((y - pred) ** 2).sum(), ((y - y.mean()) ** 2).sum()
-    return dict(k=k, r2=float(1 - ss_res / ss_tot), pearson=float(np.corrcoef(x, y)[0, 1]),
+    return dict(k=k, method="ratio_of_means", r2=float(1 - ss_res / ss_tot),
+                pearson=float(np.corrcoef(x, y)[0, 1]),
+                k_least_squares=float((x * y).sum() / (x * x).sum()) if (x * x).sum() else np.nan,
                 n=int(m.sum()), fallback=False)
+
+
+SPIKE_GROUPS = {  # measured value -> columns that come from the same zone on the same image
+    "transit_dwt": ["transit_dwt", "transit_n_large", "transit_n_medium", "transit_mbbl"],
+    "anchor_dwt": ["anchor_dwt", "anchor_n_large", "anchor_n_medium", "anchor_mbbl"],
+}
+
+
+def drop_spikes(sat: pd.DataFrame, window: str, n_mad: float, min_obs: int = 5) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Hide upward spikes (false detections on haze, cloud edges, sun glint) in each zone group.
+    A date is a spike when log(1 + value) is more than `n_mad` robust SDs (1.4826 x MAD) above
+    the median of the images in the previous `window`. Only past images are used, so the
+    exported features stay causal, and only upward jumps are dropped, so a real collapse in
+    traffic (2026) is kept."""
+    sat = sat.set_index("date").sort_index()
+    dropped = []
+    for col, group in SPIKE_GROUPS.items():
+        lx = np.log1p(sat[col].dropna())
+        roll = lx.rolling(window, min_periods=min_obs, closed="left")
+        med = roll.median()
+        mad = roll.apply(lambda v: np.median(np.abs(v - np.median(v))), raw=True)
+        z = (lx - med) / (1.4826 * mad.clip(lower=0.05))
+        bad = z[z > n_mad].index
+        dropped += [dict(date=d.date(), zone=col.split("_")[0], value=sat.at[d, col], z=round(z[d], 2)) for d in bad]
+        sat.loc[bad, [c for c in group if c in sat]] = np.nan
+    dropped = pd.DataFrame(dropped, columns=["date", "zone", "value", "z"])
+    for zone, sub in dropped.groupby("zone"):
+        log.info("spike filter: dropped %d %s dates: %s", len(sub), zone, ", ".join(map(str, sub["date"])))
+    return sat.reset_index(), dropped
 
 
 def main():
@@ -116,11 +151,17 @@ def main():
     ap.add_argument("--ais-lag", type=int, default=0, help="days PortWatch data arrive late (for honest backtests)")
     ap.add_argument("--portwatch-csv", default=None,
                     help="use a saved PortWatch table (date, n_tanker, capacity_tanker, n_total) instead of the API")
+    ap.add_argument("--spike-window", default="90D", help="look-back window for the spike filter")
+    ap.add_argument("--spike-mad", type=float, default=3.0,
+                    help="drop dates this many robust SDs above the recent median (0 = no filter)")
     args = ap.parse_args()
     bpt = cfg["supply"]["barrels_per_tonne"]
     series = P(cfg, "series_dir")
 
     sat = pd.read_csv(series / "supply_by_scene.csv", parse_dates=["date"])
+    if args.spike_mad > 0:
+        sat, dropped = drop_spikes(sat, args.spike_window, args.spike_mad)
+        dropped.to_csv(series / "outlier_dates.csv", index=False)
     if args.portwatch_csv:
         pw = load_portwatch_csv(cfg, args.portwatch_csv)
     else:
@@ -148,6 +189,8 @@ def main():
         if len(sub):
             log.info("%-18s satellite %.2f mb/d   AIS %.2f mb/d   gap %.2f mb/d", period,
                      sub["sat_flow_mbd"].mean(), sub["ais_flow_mbd"].mean(), sub["gap_mbd"].mean())
+    fit["spike_filter"] = dict(window=args.spike_window, n_mad=args.spike_mad,
+                               dropped=int(len(dropped)) if args.spike_mad > 0 else 0)
     save_json(fit, series / "calibration.json")
     w.to_csv(series / "satellite_vs_ais_weekly.csv")
 

@@ -1,7 +1,7 @@
 """End-to-end smoke test of Code/satellite on a synthetic Strait of Hormuz.
 
 Copies the code to a temporary folder, builds a fake world there (tests/synthetic_world.py),
-and runs every step exactly as the README does: s02 -> s03 -> s04 -> s03b -> s04 fine-tune
+and runs every step in pipeline order: s02 -> s03 -> s04 -> s03b -> s04 fine-tune
 -> s05 -> s06 -> s07. Your real data/, runs/ and config are never touched.
 
 Modes
