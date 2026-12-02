@@ -96,6 +96,7 @@ python s04_train_detector.py --sources hormuz --init runs/ai2_coco/best.pt --epo
 python s05_detect_scenes.py --ckpt runs/hormuz_ft/best.pt --quicklook
 python s06_build_supply_series.py
 python s07_calibrate_and_export.py --ais-lag 3
+python s08_explain_detector.py                     # CPU ok, ~15 min: step-by-step detector images for the slides
 ```
 
 Time one epoch before committing to a long run. Disk: scenes are 40–120 MB per date (10–30 GB

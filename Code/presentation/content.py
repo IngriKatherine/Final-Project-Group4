@@ -24,6 +24,10 @@ ROLES = {
     "satellite": "Ingri Katherine Quevedo Rocha",   # Strait of Hormuz satellite CNN and 2026 forecasts
 }
 
+# Satellite track: set to True once the 300 Hormuz chips (Code/satellite/data/hormuz_to_label) are
+# corrected by hand and Phase 3 is re-run. Until then slide 13 says the hormuz_ft scores are not accuracy.
+HORMUZ_LABELS_CHECKED = False
+
 # TODO: paste the GitHub URL once the repository is public.
 REPO_URL = "https://github.com/<owner>/Final-Project-Group4"
 
@@ -143,12 +147,25 @@ SLIDES = [
                "errors come from shocks that no price-based input anticipated. That motivates the satellite data."),
     dict(key="13_satellite", nav="Ships from space", icon=":material/satellite_alt:", section="2026 and Hormuz",
          headline="Counting tankers in the Strait of Hormuz from space",
-         lede="A CNN finds ships in Sentinel-2 images; IMF PortWatch transit data provide the labels that turn "
-              "ship counts into an oil-supply series.",
-         speaker="satellite", minutes=1.75,
+         lede="A CNN finds ships in Sentinel-2 images of the strait; summed into tanker capacity, the counts "
+              "become an oil-supply series that IMF PortWatch transits calibrate into barrels per day.",
+         speaker="satellite", minutes=2.0,
          notes="Why Hormuz: about a fifth of the world's oil, effectively closed after 28 February 2026, and many "
-               "tankers crossed with their AIS transponders off. Pipeline left to right. Show one image with the "
-               "detections, the detector's accuracy, then the supply series against PortWatch."),
+               "tankers crossed with their AIS transponders off. Walk the tabs in order of the three phases. "
+               "1 Images: 291 usable dates since January 2023. 2 Labels: 177k Ai2 chips with 38k ships. "
+               "3 Detector: validation AP 0.82; the F1 of 0.68 is held down by ships Ai2 never labelled (show the "
+               "false-positive grid), and a stricter cutoff makes the counts almost unbiased. 4 One image with its "
+               "detections. 5 Supply series: large ships in the lanes fall by about two thirds after 28 February."),
+    dict(key="13b_ship_vision", nav="How the CNN sees ships", icon=":material/center_focus_strong:",
+         section="2026 and Hormuz",
+         headline="How the CNN finds a tanker in five kilometres of sea",
+         lede="One image through the network step by step, the ships it finds up close, and every large ship "
+              "it saw in the strait from 2023 to 2026.",
+         speaker="satellite", minutes=1.5,
+         notes="Pick a chip with tankers. Walk the four panels: the image, what the backbone lights up (hulls and "
+               "wakes glow), the candidate boxes, the final decision. Move the score cutoff to show faint boats "
+               "appearing. Then the close-ups, the two heat maps (the lanes go dark after 28 February), the length "
+               "histogram with tanker classes, and the two clear days side by side."),
     dict(key="14_forecast2026", nav="2026 forecast", icon=":material/query_stats:", section="2026 and Hormuz",
          headline="Forecasting 2026 with oil supply measured from space",
          lede="The networks read the price history plus the satellite supply series; 2026 is held out as the test year.",

@@ -8,3 +8,6 @@
 
 streamlit==1.60.0
 plotly==6.2.0
+# Streamlit 1.60's web server breaks with starlette >= 1.5: every PNG/JPEG (st.image) fails to load
+# with "Expected ASGI message 'http.response.start', but got 'http.response.body'".
+starlette>=0.40,<1.5

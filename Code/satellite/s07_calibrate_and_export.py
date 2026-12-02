@@ -21,7 +21,9 @@
 Run
     python s07_calibrate_and_export.py
     python s07_calibrate_and_export.py --ais-lag 3    # PortWatch publishes with a few days' delay
-    python s07_calibrate_and_export.py --portwatch-csv data/series/portwatch_hormuz_daily.csv   # offline re-run
+    python s07_calibrate_and_export.py --portwatch-csv data/portwatch/Daily_Chokepoints_Data.csv --ais-lag 3
+        # API down: use the CSV downloaded from portwatch.imf.org (all chokepoints; Hormuz rows are
+        # picked by portwatch.name_contains). data/series/portwatch_hormuz_daily.csv also works.
 """
 from __future__ import annotations
 
@@ -56,13 +58,38 @@ def fetch_portwatch(cfg) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     if df.empty:
         raise RuntimeError("PortWatch returned nothing - check portwatch.name_contains")
+    return clean_portwatch(df)
+
+
+def load_portwatch_csv(cfg, file) -> pd.DataFrame:
+    """A PortWatch table saved by hand (e.g. the 'Daily Chokepoint Transit Calls' CSV from
+    portwatch.imf.org, which holds every chokepoint) -> the Hormuz rows, cleaned like the API."""
+    df = pd.read_csv(file)
+    df.columns = [c.strip() for c in df.columns]
+    lower = {c.lower(): c for c in df.columns}
+    missing = [c for c in ("date", "n_tanker", "capacity_tanker", "n_total") if c not in lower]
+    if missing:
+        raise SystemExit(f"{file}: missing columns {missing} - is this the daily chokepoint transits table?")
+    df = df.rename(columns={v: k for k, v in lower.items()})
+    if "portname" in df.columns:
+        name = cfg["portwatch"]["name_contains"]
+        df = df[df["portname"].astype(str).str.contains(name, case=False, na=False)]
+        if df.empty:
+            raise SystemExit(f"{file}: no rows with portname containing '{name}'")
+    log.info("PortWatch from %s", file)
+    return clean_portwatch(df)
+
+
+def clean_portwatch(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
     d = df["date"]
     df["date"] = pd.to_datetime(d, unit="ms", utc=True) if pd.api.types.is_numeric_dtype(d) \
         else pd.to_datetime(d, utc=True, format="mixed")
     df["date"] = df["date"].dt.tz_localize(None).dt.normalize()
     for c in ("n_tanker", "capacity_tanker", "n_total"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    log.info("PortWatch: %d days for %s, %s .. %s", len(df), df["portname"].iloc[0],
+    log.info("PortWatch: %d days for %s, %s .. %s", len(df),
+             df["portname"].iloc[0] if "portname" in df.columns else "Hormuz",
              df["date"].min().date(), df["date"].max().date())
     return df.sort_values("date").drop_duplicates("date")
 
@@ -95,12 +122,10 @@ def main():
 
     sat = pd.read_csv(series / "supply_by_scene.csv", parse_dates=["date"])
     if args.portwatch_csv:
-        pw = pd.read_csv(args.portwatch_csv)
-        pw["date"] = pd.to_datetime(pw["date"]).dt.normalize()
-        log.info("PortWatch from %s: %d days", args.portwatch_csv, len(pw))
+        pw = load_portwatch_csv(cfg, args.portwatch_csv)
     else:
         pw = fetch_portwatch(cfg)
-        pw.to_csv(series / "portwatch_hormuz_daily.csv", index=False)
+    pw.to_csv(series / "portwatch_hormuz_daily.csv", index=False)
     pwd = pw.set_index("date")[["n_tanker", "capacity_tanker", "n_total"]].asfreq("D")
 
     # --- calibration on weekly means (both series are noisy day to day) ---------------

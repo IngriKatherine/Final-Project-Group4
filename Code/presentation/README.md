@@ -55,9 +55,10 @@ The browser opens at <http://localhost:8501>. If the `streamlit` command is not 
      `price_only`, `ais`, `satellite` or `satellite_ais`. For 2026 prices, set `data.end_date` in
      `Code/config.yaml` to a 2026 date and rerun the download and preprocessing scripts.
    * Ablations: `python 07_ablations.py --features shap_selected --horizon 5`.
-3. Copy `results/models/*.pt` to the machine you present from (they are git-ignored). Only the
+3. Satellite slide: copy `Code/satellite/{data/scenes/scene_index.csv, data/stac/scenes.csv, data/labels/ai2/conversion_log.csv, data/detections, data/series, runs/*/metrics.json, runs/*/history.csv, runs/ai2_coco/threshold_sweep.json, figures}` from the GPU machine (all git-ignored or untracked). Once the Hormuz chips are hand-checked and Phase 3 is re-run, set `HORMUZ_LABELS_CHECKED = True` in `content.py`.
+4. Copy `results/models/*.pt` to the machine you present from (they are git-ignored). Only the
    Model lab slide (backup) needs them.
-4. Rewrite headlines or notes in `content.py` once the final numbers are in.
+5. Rewrite headlines or notes in `content.py` once the final numbers are in.
 
 ## The slides
 
@@ -75,7 +76,8 @@ The browser opens at <http://localhost:8501>. If the `streamlit` command is not 
 | 10 | Main results | Skill / RMSE / MAE / MAPE / direction for every model, full table, Diebold-Mariano tests |
 | 11 | Ablations | Depth, width, lookback, dropout (validation vs. test) |
 | 12 | Forecast explorer | Actual vs. predicted, zoom presets, rolling RMSE, error spread, single-day inspector |
-| 13 | Ships from space | PortWatch transits, detection pipeline, image quicklooks, detector metrics, satellite vs. AIS supply |
+| 13 | Ships from space | One tab per phase: image coverage per month (Phase 1); Ai2 training labels, detector metrics, training curves, score-cutoff sweep and top false positives (Phase 2); image quicklooks and the supply series, with the satellite vs. AIS comparison once PortWatch is calibrated (Phase 3) |
+| 13b | How the CNN sees ships | One Hormuz chip through Faster R-CNN step by step (image, RPN objectness, candidate boxes, final detections) with a live score-cutoff slider; zoomed ship crops before / after 28 Feb 2026; heat maps of every large ship found 2023-2026; hull-length histogram with tanker classes; the clearest day before and after |
 | 14 | 2026 forecast | Price vs. satellite supply, four input sets, 2026 skill vs. random walk, DM tests, forecast plot |
 | 15 | Conclusions | Computed verdicts, limitations, next steps, references, questions |
 | 16 | Model lab (appendix) | Live PyTorch inference: input heatmap, shock one input, sensitivity |
