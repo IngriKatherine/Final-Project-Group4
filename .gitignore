@@ -5,8 +5,13 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
-# Model checkpoints (large; regenerate with 04/06)
-Code/results/models/*.pt
+# Large or regenerable data
+Data/satellite/scenes/
+Data/satellite/hormuz_to_label/images/
+Data/charts/*.npz
+
+# Model weights (regenerate with main_model.train / input_models/satellite/s04)
+*.pt
 
 # OS / editor
 .DS_Store
@@ -14,8 +19,5 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Office temp files (Word / PowerPoint lock files)
+# Office temp files
 ~$*
-
-Code/results/sample_start_check/*
-!Code/results/sample_start_check/validation_summary.*

@@ -1,0 +1,31 @@
+{
+  "best_val_ap": 0.8244064694162896,
+  "args": {
+    "sources": [
+      "ai2"
+    ],
+    "backbone": "coco",
+    "init": null,
+    "epochs": 6,
+    "batch_size": 8,
+    "optimizer": "sgd",
+    "lr": 0.01,
+    "max_train": 15000,
+    "max_val": 2000,
+    "seed": 0,
+    "tag": "ai2_coco"
+  },
+  "n_train": 15000,
+  "n_val": 2000,
+  "best_epoch": 6,
+  "val": {
+    "ap": 0.8244064694162896,
+    "precision": 0.5497553017944535,
+    "recall": 0.8962765957446809,
+    "f1": 0.6814964610717897,
+    "count_mae": 0.1475,
+    "count_bias": 0.1185,
+    "n_images": 2000,
+    "n_gt": 376
+  }
+}

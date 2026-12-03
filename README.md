@@ -1,98 +1,107 @@
-# Forecasting Crude Oil Prices: from Price History to Ships Seen from Space
+# Forecasting Crude Oil Prices with a Dual-Memory LSTM, Chart Images and Satellite Data
 
 Deep Learning and Fundamentals of AI · Final Project · Group 4
 **Members:** Ingri Katherine Quevedo Rocha · Aditi Shukla · Aidan Carslisle · Constantine Zhang
 
 ## Goal
 
-**Forecast the price of crude oil (WTI) one day, one week and one month ahead.**
+Forecast the WTI crude oil price **1 day, 1 week (5 days) and 1 month (20 days) ahead** with a
+single neural network, and improve it with the techniques from class: forward pass,
+backpropagation and gradient descent, judged by one performance index (RMSE in USD/bbl by default).
 
-## How the forecast is made
+## The main model
 
-We build several models, each reading the market differently, and combine their forecasts into
-**one forecast**:
+```
+ Long memory   250 days of WTI + FRED/Yahoo drivers ─────► LSTM (2 layers) ─► h_long  ─┐
+ Short memory   20 days of WTI + Hormuz satellite supply ─► LSTM ───────────► h_short ─┼─► MLP ─► 3 forecasts
+ Chart         latest 20-day WTI chart image ────────────► CNN encoder ────► e_chart ─┘          (h = 1, 5, 20)
+```
 
-| Model | What it reads |
-|---|---|
-| Random walk, ARIMA, ARIMAX | The price history (ARIMAX adds market drivers: Brent, dollar, rates, gold, S&P 500, VIX, gas, energy stocks) |
-| LSTM and GRU networks | 30-day windows of the price and the market drivers |
-| Chart-image CNN (Ren et al., 2024) | The recent price path drawn as a picture |
-| Satellite ship-detector CNN (Faster R-CNN) | Sentinel-2 images of the Strait of Hormuz, turned into a daily oil-supply series that the LSTM/GRU and ARIMAX read |
+* **Long memory:** WTI with the market drivers: Brent, dollar indices, Treasury yields, the fed funds rate,
+  breakeven inflation, gold, S&P 500, VIX, natural gas and energy stocks (FRED + Yahoo Finance).
+* **Short memory:** WTI's recent returns with the oil supply through the Strait of Hormuz, measured by a ship
+  detector on Sentinel-2 satellite images (2023-2026) and IMF PortWatch AIS data.
+* **Chart embedding:** each 20-day window of WTI futures OHLCV is drawn as a 32 x 60 image
+  (Ren et al., 2024); a CNN turns it into 32 extra neurons for the fusion layer.
 
-**The ensemble.** Seventeen model and input combinations forecast the same day. Each one is weighted
-by its accuracy over its last ~6 months of forecasts whose outcome is already known, so the weights
-use no future information and move toward the models that cope best when the market changes. The
-weighted average is the forecast. This ensembling method was chosen before the test year was
-looked at, out of several we compared (equal weights, median, stacking, ...).
-
-**The test.** The models train on data up to 2024, are tuned on 2025, and the forecast is scored
-on **2026**, the year of the Strait of Hormuz shock, which no model saw before the test.
-
-| Horizon | Typical error (RMSE, USD per barrel) | vs. "no change" (random walk) |
-|---|---|---|
-| 1 day | $3.61 | 0.3% better (not significant) |
-| 1 week | $7.41 | 0.2% worse (not significant) |
-| 1 month | $15.25 | 5.2% worse (not significant) |
-
-Oil prices stay close to a random walk even through the 2026 shock, which is why "no change" is the
-benchmark every forecast must beat.
+All three branches are trained together, end to end. Data split by forecast date: train 2006-2024,
+validation 2025 (best epoch / early stopping), test 2026 (the Strait of Hormuz shock).
 
 ## Run it
 
 ```bash
 cd Code
-pip install -r requirements.txt                    # on the AWS GPU machine: CUDA build of torch first
+pip install -r requirements.txt
 
-cd "FINAL MODEL"
-python f00_data.py             # prices to 2026 + the Hormuz supply series
-python f01_base_forecasts.py   # every model's forecast (GPU, resumable)
-python f02_ensemble.py         # the ensemble and its 2026 scores -> results/final_forecast_h<h>.csv
+# 1. data
+python -m data_collection.fetch_market_data   # FRED + Yahoo  -> Data/FRED, Data/YAHOO
+python -m data_collection.build_dataset       # merged inputs -> Data/processed/levels.csv
+python -m data_collection.build_charts        # chart images  -> Data/charts/wti_charts.npz
 
-cd ../../Final-Group-Presentation                  # the presentation (Streamlit)
+# 2. main model
+python -m main_model.train                    # -> Code/results/main_model.pt, training curves
+python -m main_model.test                     # -> Code/results/test_metrics.csv, test forecasts
+```
+
+Every setting (lookbacks, layer sizes, optimizer, learning rate, performance index) is in
+`Code/config.yaml`.
+
+The presentation is an interactive Streamlit deck that reads `Data/` and `Code/results/`, so it shows
+the latest run:
+
+```bash
+cd Final-Group-Presentation
 pip install -r requirements-presentation.txt
 streamlit run app.py
 ```
 
-The satellite oil-supply series is built first with `Code/satellite/s01` to `s07` (Sentinel-2
-download, ship detector training and detection, calibration with IMF PortWatch).
-Settings: `Code/config.yaml`, `Code/FINAL MODEL/config_final.yaml`, `Code/satellite/config_satellite.yaml`.
+The report outline is in `Final-Group-Project-Report/Final-Group-Report-OUTLINE.md`.
+
+The satellite supply series (`Data/processed/satellite_features.csv`) is already built. To rebuild
+it, run the satellite pipeline in `Code/input_models/satellite/` in order (GPU recommended):
+`s01` search scenes → `s02` download → `s03`/`s03b` labels → `s04` train the ship detector →
+`s05 --ckpt weights/hormuz_ft/best.pt` detect ships → `s06` supply series → `s07` calibrate and export.
 
 ## Repository
 
 ```
 Final-Project-Group4/
-├── README.md                       ← this file
+├── README.md
 ├── Code/
-│   ├── 01_fetch_data.py … 09_image_cnn.py   ← data, ARIMA/ARIMAX, LSTM/GRU, chart-image CNN
-│   ├── oilfc/                      ← shared code (data, models, training, metrics)
-│   ├── satellite/                  ← Strait of Hormuz ship detector and oil-supply series
-│   └── FINAL MODEL/                ← the ensemble: one forecast from every model
-├── Final-Group-Presentation/       ← Streamlit presentation (app.py)
-├── Final-Group-Project-Report/
+│   ├── config.yaml                 ← every setting of the project
+│   ├── project.py                  ← config + paths helper
+│   ├── main_model/                 ← THE MODEL
+│   │   ├── train.py                ← train
+│   │   ├── test.py                 ← evaluate on 2026
+│   │   ├── model.py                ← dual-memory LSTM + chart embedding
+│   │   └── data.py                 ← inputs, targets, scaling, metrics
+│   ├── input_models/               ← models that turn images into inputs
+│   │   ├── charts/                 ← chart drawing + CNN encoder
+│   │   └── satellite/              ← Sentinel-2 ship detector → Hormuz supply series
+│   ├── data_collection/            ← download and build the data
+│   └── results/                    ← trained model, metrics, figures
+├── Data/
+│   ├── FRED/                       ← FRED series
+│   ├── YAHOO/                      ← Yahoo Finance prices + WTI futures OHLCV
+│   ├── satellite/                  ← scenes, detections, supply series, PortWatch
+│   ├── charts/                     ← chart images for the CNN encoder
+│   └── processed/                  ← levels.csv: the merged model inputs
+├── Final-Group-Presentation/       ← Streamlit deck (app.py, one file per slide in slides/)
+├── Final-Group-Project-Report/     ← report outline
 └── Group-Proposal/
 ```
 
 ## References
 
-1. Ren, X., Jiang, W., Ji, Q., & Zhai, P. (2024). Seeing is believing: Forecasting crude oil price
-   trend from the perspective of images. *Journal of Forecasting*, 43(7), 2809–2821.
-   https://doi.org/10.1002/for.3149
-2. Box, G. E. P., Jenkins, G. M., Reinsel, G. C., & Ljung, G. M. (2015). *Time Series Analysis:
-   Forecasting and Control* (5th ed.). Wiley.
-3. Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. *Neural Computation*, 9(8).
-4. Cho, K., et al. (2014). Learning phrase representations using RNN encoder–decoder for statistical
-   machine translation. *EMNLP*.
-5. Ren, S., He, K., Girshick, R., & Sun, J. (2015). Faster R-CNN: Towards real-time object detection
-   with region proposal networks. *NeurIPS*.
-6. Bates, J. M., & Granger, C. W. J. (1969). The combination of forecasts. *Operational Research
-   Quarterly*, 20(4), 451–468.
-7. Beukema, P., et al. (2023). Satellite imagery and AI: A new era in ocean conservation, from
-   research to deployment and impact. arXiv:2312.03207. Ai2 Sentinel-2 vessel dataset:
-   https://github.com/allenai/rslearn_projects
-8. IMF PortWatch (2026). Daily chokepoint transit calls and trade volume estimates. https://portwatch.imf.org
-9. Diebold, F. X., & Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business &
-   Economic Statistics*, 13(3).
-10. Data: Federal Reserve Bank of St. Louis, FRED; Yahoo Finance via `yfinance`; Copernicus
-    Sentinel-2 (ESA), via Element 84 Earth Search on AWS Open Data.
-
-*Code borrowed from websites or GitHub repos must be linked here and in the reports.*
+1. Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. *Neural Computation*, 9(8), 1735–1780.
+2. Ren, X., Jiang, W., Ji, Q., & Zhai, P. (2024). Seeing is believing: Forecasting crude oil price trend
+   from the perspective of images. *Journal of Forecasting*, 43(7), 2809–2821. https://doi.org/10.1002/for.3149
+3. Jiang, J., Kelly, B., & Xiu, D. (2023). (Re-)Imag(in)ing price trends. *Journal of Finance*, 78(6), 3193–3249.
+4. Ren, S., He, K., Girshick, R., & Sun, J. (2015). Faster R-CNN: Towards real-time object detection with
+   region proposal networks. *NeurIPS*.
+5. Beukema, P., et al. (2023). Satellite imagery and AI: A new era in ocean conservation, from research to
+   deployment and impact. arXiv:2312.03207. Ai2 Sentinel-2 vessel dataset: https://github.com/allenai/rslearn_projects
+6. Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. *ICLR*.
+7. IMF PortWatch (2026). Daily chokepoint transit calls and trade volume estimates. https://portwatch.imf.org
+8. Data: Federal Reserve Bank of St. Louis, FRED; Yahoo Finance via `yfinance`; Copernicus Sentinel-2 (ESA),
+   via Element 84 Earth Search on AWS Open Data.
