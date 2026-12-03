@@ -1,21 +1,14 @@
 # Everything the presentation app (app.py) needs, on its own:
 #     cd Final-Group-Presentation
 #     pip install -r requirements-presentation.txt
-#
-# The app also imports the group's metric code from ../Code/oilfc (numpy + scipy only) and reads
-# ../Code/data, ../Code/results and ../Code/satellite, so keep this folder next to Code/.
-# Versions follow the course's Streamlit examples (Data-Visualization/streamlit).
+# The app reads ../Data and ../Code (config.yaml, results/, input_models/satellite/), so keep this
+# folder next to them. Versions follow the course's Streamlit examples (Data-Visualization/streamlit).
 
 streamlit==1.60.0
 plotly==6.2.0
-# Streamlit 1.60's web server breaks with starlette >= 1.5: every PNG/JPEG (st.image) fails to load
+# Streamlit 1.60's web server breaks with starlette >= 1.5: images fail to load
 # with "Expected ASGI message 'http.response.start', but got 'http.response.body'".
 starlette>=0.40,<1.5
 numpy>=1.26
 pandas>=2.1
-scipy>=1.11
 pyyaml>=6.0
-pillow>=10.0           # ship-vision slide (13b) draws the detector's boxes
-
-# Optional: only the backup "Model lab" slide (16) loads the trained LSTM/GRU checkpoints.
-# torch>=2.2

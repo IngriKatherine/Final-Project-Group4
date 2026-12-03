@@ -4,22 +4,19 @@ Final presentation of Group 4's project as an interactive Streamlit website.
     cd Final-Group-Presentation
     streamlit run app.py
 
-An 11-slide, 12-minute talk plus an Annex (detail slides kept for questions), built from the files
-the pipeline scripts write in ../Code (data/processed, results/tables, results/predictions,
-results/predictions_2026, results/models, the satellite track in satellite/data, satellite/runs,
-satellite/figures, and the super model in FINAL MODEL/results).
-Nothing is typed in by hand, so re-running a pipeline script updates the slides:
-press "Reload data" in the sidebar.
+A 10-slide, 12-minute talk on the main model (dual-memory LSTM + chart embedding), built from the
+files the project's scripts write in ../Data and ../Code (results/, input_models/satellite/).
+Nothing is typed in by hand, so re-running a script updates the slides: press "Reload data".
 
-Structure (same idea as the course apps: the page is separate from the work)
+Structure
     app.py       navigation, sidebar, presenter tools        <- this file
     content.py   names, headlines, speaker notes, references  <- edit the story here
     loaders.py   every number on every slide (cached)
     theme.py     colours, type, chart template, slide chrome
     slides/      one file per slide
 
-Move between slides with the links at the bottom of each page or the left and right
-arrow keys. The sidebar has a presenter timer and speaker notes.
+Move between slides with the links at the bottom of each page or the left and right arrow keys.
+The sidebar has a presenter timer and speaker notes.
 """
 import time
 from pathlib import Path
@@ -58,9 +55,9 @@ def presenter_timer():
     """Re-runs on its own every second; the rest of the page is left alone (see the course's fragment lesson)."""
     start = st.session_state.get("timer_start")
     limit = content.TALK_MINUTES
-    budget = sum(s["minutes"] for s in content.SLIDES if s["section"] != "Annex")
+    budget = sum(s["minutes"] for s in content.SLIDES)
     if start is None:
-        st.caption(f"Talk budget: {limit} min (talk slides add up to {budget:.1f} min; Annex not counted)")
+        st.caption(f"Talk budget: {limit} min (slides add up to {budget:.1f} min)")
         return
     elapsed = time.time() - start
     mm, ss = divmod(int(elapsed), 60)
@@ -82,10 +79,10 @@ with st.sidebar:
     presenter_timer()
     st.divider()
     if st.button("Reload data", icon=":material/refresh:", width="stretch",
-                 help="Clear the cache after the pipeline scripts have written new results."):
+                 help="Clear the cache after the scripts have written new results."):
         loaders.clear_all_caches()
         st.rerun()
-    st.caption("Reads `Code/data`, `Code/results` and `Code/satellite`. Run with  \n"
+    st.caption("Reads `Data/` and `Code/results`. Run with  \n"
                "`streamlit run app.py` from `Final-Group-Presentation/`.")
 
 current.run()

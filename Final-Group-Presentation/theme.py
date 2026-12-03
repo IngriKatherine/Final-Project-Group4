@@ -6,8 +6,7 @@ Design notes
   * Light "assay sheet" surface so charts stay readable on a projector.
   * One type family, Archivo, used with its width axis: headlines are set wide
     (font-stretch 118%), body text at normal width. Figures use tabular numbers.
-  * Data colours follow the entity, never its rank: a feature set keeps its colour
-    on every slide. Baselines are grey (they are the reference, not the story).
+  * Data colours follow the entity: each branch of the model keeps its colour on every slide.
 """
 from __future__ import annotations
 
@@ -33,12 +32,6 @@ CRUDE_SOFT = "#F4E6D3"
 BLUE, ORANGE, AQUA, YELLOW = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
 
 PURPLE, PINK = "#6250d6", "#e87ba4"
-FEATURE_SET_COLORS = {"price_only": BLUE, "all": ORANGE, "shap_selected": "#7A5AF8",
-                      "ais": PINK, "satellite": AQUA, "satellite_ais": "#0E7C55",
-                      "macro": ORANGE, "supply": AQUA, "all_supply": "#0E7C55", "shap_supply": PINK}
-BASELINE_COLORS = {"rw": "#9AA4AB", "arima": "#5F6B74", "arimax": "#2F3A42"}
-MODEL_COLORS = {"imgcnn": YELLOW, "cnn": YELLOW}        # models whose colour is their own, not the input set's
-MODEL_DASH = {"lstm": "solid", "gru": "dot", "imgcnn": "dashdot", "cnn": "dashdot"}
 SERIES_COLORS = {"WTI": BLUE, "BRENT": ORANGE}
 
 # Sequential (magnitude) and diverging (polarity) ramps.
@@ -49,14 +42,6 @@ SPLIT_FILL = {"train": "rgba(0,0,0,0)", "val": "rgba(168,93,12,0.075)", "test": 
               "blend": "rgba(168,93,12,0.16)"}
 
 FONT = "Archivo, 'Helvetica Neue', Arial, sans-serif"
-
-
-def config_color(model: str, features: str) -> str:
-    return BASELINE_COLORS.get(model) or MODEL_COLORS.get(model) or FEATURE_SET_COLORS.get(features, INK)
-
-
-def config_dash(model: str) -> str:
-    return {"rw": "solid", "arima": "dash", "arimax": "longdash"}.get(model, MODEL_DASH.get(model, "solid"))
 
 
 def rgba(hex_color: str, alpha: float) -> str:
@@ -104,23 +89,16 @@ def show(fig: go.Figure, height: int | None = None, key: str | None = None):
                     config={"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
 
 
-def add_split_bands(fig: go.Figure, start=None, end=None, labels: bool = True, row=None, col=None,
-                    final: bool = False):
-    """Shade the train / validation / test periods behind a time-series chart.
-    final=True: the forecast's split (FINAL MODEL): train, validation, weights, test 2026."""
+def add_split_bands(fig: go.Figure, start=None, end=None, labels: bool = True, row=None, col=None):
+    """Shade the train / validation / test periods (Code/config.yaml, split) behind a time-series chart."""
     import loaders
 
     lv = loaders.levels()
-    start = start or lv.index[0]
-    end = end or lv.index[-1]
-    if final:
-        train_end, val_end, blend_end = loaders.final_split()
-        spans = [("train", start, train_end, "Train"), ("val", train_end, val_end, None),
-                 ("blend", val_end, blend_end, None), ("test", blend_end, end, f"Test {blend_end.year + 1}")]
-    else:
-        train_end, val_end = loaders.split_dates()
-        spans = [("train", start, train_end, "Train"), ("val", train_end, val_end, "Validation"),
-                 ("test", val_end, end, "Test")]
+    start = start if start is not None else lv.index[0]
+    end = end if end is not None else lv.index[-1]
+    train_end, val_end = loaders.split_dates()
+    spans = [("train", start, train_end, "Train"), ("val", train_end, val_end, "Validation"),
+             ("test", val_end, end, f"Test {val_end.year + 1}")]
     for key, a, b, name in spans:
         if b <= a:
             continue

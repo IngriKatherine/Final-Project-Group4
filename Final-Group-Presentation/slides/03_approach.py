@@ -1,4 +1,4 @@
-"""Our approach: one goal, four model families, and how they combine into one forecast."""
+"""Our approach: one network, three branches, one fusion layer, three forecasts."""
 import html
 
 import streamlit as st
@@ -10,48 +10,40 @@ import theme
 KEY = "03_approach"
 theme.header(KEY)
 
-st.html(f'<div class="callout"><p class="question">{html.escape(content.GOAL)}</p></div>')
-
-cols = st.columns(len(content.FAMILIES), gap="medium")
-for col, fam in zip(cols, content.FAMILIES):
-    done = any(any(L.CODE_DIR.glob(p)) for p in fam["files"])
-    chip = theme.verdict("yes", "results in") if done else theme.verdict("pending", "in progress")
-    who = content.ROLES.get(fam["key"], "")
-    with col:
-        st.html(f"""
-        <div class="family" style="--fam:{fam['color']}">
-          <div class="name">{html.escape(fam['name'])} {chip}</div>
-          <div class="models">{html.escape(fam['models'])}</div>
-          <dl>
-            <dt>Reads</dt><dd>{html.escape(fam['input'])}</dd>
-            <dt>Forecasts</dt><dd>{html.escape(fam['output'])}</dd>
-          </dl>
-          <div class="who">{html.escape(who) if who and not who.startswith('[') else ''}</div>
-        </div>""")
-
-st.subheader("One price, four views of it")
+cfg = L.config()
+lm, sm = cfg["model"]["long_memory"], cfg["model"]["short_memory"]
 st.graphviz_chart(f"""
 digraph {{
-  rankdir=LR; nodesep=0.22; ranksep=0.35;
+  rankdir=LR; nodesep=0.3; ranksep=0.45;
   node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="{theme.RULE}", fontname="Helvetica",
-        fontsize=11, fontcolor="{theme.INK}", margin="0.16,0.07"];
+        fontsize=11, fontcolor="{theme.INK}", margin="0.16,0.08"];
   edge [color="{theme.MUTED}", arrowsize=0.6];
-  px [label="WTI / Brent\\nprice history"];
-  mk [label="12 market drivers\\n(dollar, rates, VIX, ...)"];
-  img [label="Price window\\ndrawn as an image"];
-  s2 [label="Sentinel-2 images\\nStrait of Hormuz"];
-  pw [label="IMF PortWatch\\ntanker transits (labels)"];
-  st [label="Random walk\\nARIMA / ARIMAX", color="{theme.BASELINE_COLORS['arima']}"];
-  rn [label="LSTM / GRU", color="{theme.BLUE}"];
-  ic [label="Image CNN\\n(up or down?)", color="{theme.YELLOW}"];
-  sc [label="Ship-detector CNN\\noil-supply series", color="{theme.AQUA}"];
-  ens [label="Combined, weighted by\\nrecent accuracy", color="{theme.CRUDE}"];
-  fc [label="One WTI forecast\\ntested on 2026", fillcolor="{theme.CRUDE_SOFT}"];
-  px -> st; mk -> st; px -> rn; mk -> rn; px -> img -> ic; s2 -> sc; pw -> sc;
-  sc -> st [label=" supply", fontsize=10]; sc -> rn [label=" supply", fontsize=10];
-  st -> ens; rn -> ens; ic -> ens; ens -> fc;
+  mk [label="WTI + 12 market drivers\\n{lm['lookback']} days (FRED, Yahoo)"];
+  sp [label="WTI + Hormuz supply\\n{sm['lookback']} days (Sentinel-2, AIS)"];
+  ch [label="Latest 20-day\\nWTI chart image"];
+  l1 [label="Long-memory LSTM\\n{lm['num_layers']} layers x {lm['hidden_size']}", color="{theme.BLUE}"];
+  l2 [label="Short-memory LSTM\\n{sm['num_layers']} layer x {sm['hidden_size']}", color="{theme.AQUA}"];
+  cn [label="CNN encoder\\n{cfg['model']['chart']['embedding_dim']} neurons", color="{theme.YELLOW}"];
+  fu [label="Fusion MLP\\n{cfg['model']['fusion']['hidden_size']} neurons", color="{theme.CRUDE}"];
+  out [label="WTI forecasts\\n1, 5 and 20 days ahead", fillcolor="{theme.CRUDE_SOFT}"];
+  mk -> l1 -> fu; sp -> l2 -> fu; ch -> cn -> fu; fu -> out;
 }}""", width="stretch")
-st.caption("The forecast is scored on 2026, which no model saw while training, against the benchmark every "
-           "model must beat: the random walk ('tomorrow's price equals today's').")
+
+cols = st.columns(len(content.BRANCHES), gap="medium")
+for col, b in zip(cols, content.BRANCHES):
+    with col:
+        st.html(f"""
+        <div class="family" style="--fam:{b['color']}">
+          <div class="name">{html.escape(b['name'])}</div>
+          <div class="models">{html.escape(b['net'])}, {html.escape(b['window'])}</div>
+          <dl>
+            <dt>Reads</dt><dd>{html.escape(b['inputs'])}</dd>
+            <dt>Captures</dt><dd>{html.escape(b['role'])}</dd>
+          </dl>
+        </div>""")
+
+theme.callout("All three branches are trained <strong>together</strong>: one loss, one backward pass, one "
+              "gradient-descent step per mini-batch. The network learns how much weight each kind of information "
+              "deserves.")
 
 theme.footer(KEY)
