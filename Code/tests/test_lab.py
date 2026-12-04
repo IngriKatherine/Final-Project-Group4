@@ -32,7 +32,8 @@ def test_features_use_only_data_dated_up_to_origin(raw, t0):
     """The store built from raw data cut at t0 equals the full store on every row <= t0."""
     t0 = pd.Timestamp(t0)
     cut = {"fred": raw["fred"].loc[:t0], "yahoo": raw["yahoo"].loc[:t0],
-           "eia": {k: v.loc[:t0] for k, v in raw["eia"].items()}}
+           "eia": {k: v.loc[:t0] for k, v in raw["eia"].items()},
+           "news": {k: d[pd.to_datetime(d["date"].str[:10]) <= t0] for k, d in raw["news"].items()}}
     a, b = build_store(CFG, raw), build_store(CFG, cut)
     pd.testing.assert_frame_equal(a.loc[b.index], b, check_freq=False)
 
@@ -45,6 +46,20 @@ def test_futures_lagged_one_row(raw):
     a, b = build_store(CFG, raw), build_store(CFG, dict(raw, yahoo=y2))
     changed = a.index[(a["basis_y"] - b["basis_y"]).abs() > 1e-12]
     assert changed.min() > t0
+
+
+@pytest.mark.parametrize("src,col", [("fnspid", "fn_balance"), ("twip", "twip_balance")])
+def test_news_reaches_only_later_rows(raw, src, col):
+    """A document dated d (an extreme fake one) changes no row dated d or earlier."""
+    if src not in raw["news"]:
+        pytest.skip(f"{src} not scored")
+    d0 = "2016-03-11"                                                   # a Friday: no real TWIP issue that day
+    docs = raw["news"][src]
+    fake = docs.iloc[[0]].assign(date=d0 + (" 23:59:00 UTC" if src == "fnspid" else ""), balance=50.0)
+    a = build_store(CFG, raw)
+    b = build_store(CFG, dict(raw, news=dict(raw["news"], **{src: pd.concat([docs, fake], ignore_index=True)})))
+    changed = a.index[(a[col] - b[col]).abs() > 1e-12]
+    assert len(changed) and changed.min() > pd.Timestamp(d0)
 
 
 def test_split_rows(store):
@@ -63,7 +78,7 @@ def test_pre_period_maps_to_eia_basis():
     assert feature_list(CFG, CFG["candidates"]["ridge_basis_smooth"], fmap) == ["basis_spot_ma5"]
 
 
-@pytest.mark.parametrize("name", ["ridge_basis_roll8", "gru_price", "lstm_price"])
+@pytest.mark.parametrize("name", ["ridge_basis_roll8", "gru_price", "lstm_price", "lstm_twip_all", "hybrid_fn_gate"])
 def test_forecasts_ignore_future_prices(store, name):
     """Perturbing every spot and futures price after mid-2015 leaves forecasts made before then unchanged."""
     t0 = pd.Timestamp("2015-06-30")
@@ -71,7 +86,7 @@ def test_forecasts_ignore_future_prices(store, name):
     rng = np.random.default_rng(0)
     after = s2.index > t0
     s2.loc[after, "WTI"] *= np.exp(rng.normal(0, 0.05, after.sum()))
-    for c in [c for c in s2.columns if c.startswith("basis")]:          # all basis-derived inputs
+    for c in [c for c in s2.columns if c.startswith(("basis", "twip_", "fn_"))]:   # basis and news inputs
         s2.loc[after, c] += rng.normal(0, 0.01, after.sum())
     cand = dict(CFG["candidates"][name], seeds=[0])
     cfg = dict(CFG, training=dict(CFG["training"], max_epochs=3))

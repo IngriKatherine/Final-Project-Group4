@@ -19,3 +19,5 @@ Thumbs.db
 
 Code/results/sample_start_check/*
 !Code/results/sample_start_check/validation_summary.*
+# FNSPID oil headlines (CC BY-NC 4.0 text; rebuilt by `30_forecast_lab.py news`; scores are committed)
+Code/data/lab/raw/fnspid_oil_headlines.csv.gz

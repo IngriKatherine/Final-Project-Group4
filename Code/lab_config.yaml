@@ -23,6 +23,27 @@ data:
     CL2: RCLC2d
     CL4: RCLC4d
 
+news:                         # Phase C (oilfc/lab/news.py); scoring never sees prices
+  twip_raw: twip_text.jsonl.gz                      # raw_dir; EIA This Week in Petroleum text (public domain)
+  fnspid_url: https://huggingface.co/datasets/Zihan1004/FNSPID/resolve/main/Stock_news/All_external.csv
+  fnspid_raw: fnspid_oil_headlines.csv.gz           # raw_dir; CC BY-NC 4.0 text, not committed (scores are)
+  fnspid_start: "2007-01-01"                        # FNSPID oil coverage (11 stray headlines 2003-2006 dropped)
+  cache_dir: "~/.cache/oilfc_hf"                    # model cache, separate from other projects
+  window: 5                     # headlines pooled over the last 5 trading rows
+  threshold: 0.7                # event hit if NLI probability > 0.7 (frozen on a hand-labelled set, EXPERIMENTS.md)
+  nli: {model: MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli, revision: 6f5cf0a2b59cabb106aca4c287eed12e357e90eb,
+        template: "This text is about {}."}
+  finbert: {model: ProsusAI/finbert, revision: 0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031}
+  events:                       # sign = direction economic theory gives for the oil price
+    supply_disruption: {hypothesis: "an oil supply disruption or outage", sign: 1, side: supply}
+    supply_increase:   {hypothesis: "rising oil production or supply", sign: -1, side: supply}
+    demand_strength:   {hypothesis: "rising demand for oil or fuel", sign: 1, side: demand}
+    demand_weakness:   {hypothesis: "falling demand for oil or fuel", sign: -1, side: demand}
+    inventory_draw:    {hypothesis: "falling oil inventories", sign: 1, side: supply}
+    inventory_build:   {hypothesis: "rising oil inventories", sign: -1, side: supply}
+    opec_cut:          {hypothesis: "OPEC or its allies cutting oil output", sign: 1, side: supply}
+    opec_increase:     {hypothesis: "OPEC or its allies raising oil output", sign: -1, side: supply}
+
 timing:
   market_lag_rows: 1          # futures: settlement of day t-1 at row t
   staleness_rows: 10          # older values are treated as missing
@@ -35,6 +56,7 @@ protocol:
   early_years: [2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011]   # never evaluated out of sample by any
                               # experiment (always training data); added after the final run as a robustness
                               # period for the same fixed family (pre-registration hash in results/lab/tables)
+  val_fn_years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]   # selection window with FNSPID news coverage
   pre_years: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999]   # never used by any experiment
   period_options:             # Yahoo CL=F starts 2000-08: the pre period uses the EIA front-month basis
     pre: {train_start: "1986-01-01", feature_map: {basis_y: basis_spot}}
@@ -67,6 +89,13 @@ feature_groups:
   curve: [slope12, slope14, d_slope14_5, basis_spot]      # EIA futures, ends 2024-04
   basis: [basis_y]                                        # front futures vs spot, Yahoo, to 2026
   basis_smooth: [basis_y_ma5]
+  # Phase C news groups (publication-time aligned; oilfc/lab/news.py)
+  twip_event: [twip_balance, twip_supply, twip_demand]
+  twip_finbert: [twip_finbert]
+  twip_volume: [twip_volume]                        # share of sentences with an economic event
+  fn_event: [fn_balance, fn_supply, fn_demand]
+  fn_finbert: [fn_finbert]
+  fn_volume: [fn_volume]                            # log headline count vs its trailing 250-row mean
 
 candidates:
   # --- benchmarks ------------------------------------------------------------
@@ -82,3 +111,23 @@ candidates:
   ridge_basis_curve:  {model: ridge, groups: [basis, curve]}               # validation evidence only
   # --- Phase B benchmark (all Phase B candidates were rejected: EXPERIMENTS.md, commit 17b10b8) ---
   lstm_price:      {model: lstm, groups: [price], seeds: [0, 1, 2, 3, 4]}    # team LSTM (the course model)
+  # --- Phase C (pre-registered in EXPERIMENTS.md before any run); parent = same model without news ---
+  lstm_basis:        {model: lstm, groups: [price, basis], seeds: [0, 1, 2, 3, 4], parent: lstm_price}
+  gru_basis:         {model: gru, groups: [price, basis], seeds: [0, 1, 2, 3, 4], parent: gru_price}
+  hybrid_basis_gate: {model: hybrid, groups: [price, basis], seeds: [0, 1, 2, 3, 4], params: {mode: gate, cell: lstm, anchor: ridge_basis_roll8}}
+  lstm_twip_all:     {model: lstm, groups: [price, basis, twip_event, twip_finbert, twip_volume], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_twip_event:   {model: lstm, groups: [price, basis, twip_event], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_twip_finbert: {model: lstm, groups: [price, basis, twip_finbert], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_twip_volume:  {model: lstm, groups: [price, basis, twip_volume], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_twip_nobasis: {model: lstm, groups: [price, twip_event, twip_finbert, twip_volume], seeds: [0, 1, 2, 3, 4], parent: lstm_price}
+  gru_twip_all:      {model: gru, groups: [price, basis, twip_event, twip_finbert, twip_volume], seeds: [0, 1, 2, 3, 4], parent: gru_basis}
+  hybrid_twip_gate:  {model: hybrid, groups: [price, basis, twip_event, twip_finbert, twip_volume], seeds: [0, 1, 2, 3, 4], parent: hybrid_basis_gate, params: {mode: gate, cell: lstm, anchor: ridge_basis_roll8}}
+  ridge_basis_twip:  {model: ridge, groups: [basis, twip_event], params: {train_years: 8}, parent: ridge_basis_roll8}
+  lstm_fn_all:     {model: lstm, groups: [price, basis, fn_event, fn_finbert, fn_volume], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_fn_event:   {model: lstm, groups: [price, basis, fn_event], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_fn_finbert: {model: lstm, groups: [price, basis, fn_finbert], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_fn_volume:  {model: lstm, groups: [price, basis, fn_volume], seeds: [0, 1, 2, 3, 4], parent: lstm_basis}
+  lstm_fn_nobasis: {model: lstm, groups: [price, fn_event, fn_finbert, fn_volume], seeds: [0, 1, 2, 3, 4], parent: lstm_price}
+  gru_fn_all:      {model: gru, groups: [price, basis, fn_event, fn_finbert, fn_volume], seeds: [0, 1, 2, 3, 4], parent: gru_basis}
+  hybrid_fn_gate:  {model: hybrid, groups: [price, basis, fn_event, fn_finbert, fn_volume], seeds: [0, 1, 2, 3, 4], parent: hybrid_basis_gate, params: {mode: gate, cell: lstm, anchor: ridge_basis_roll8}}
+  ridge_basis_fn:  {model: ridge, groups: [basis, fn_event], params: {train_years: 8}, parent: ridge_basis_roll8}

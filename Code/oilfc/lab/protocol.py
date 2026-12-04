@@ -9,7 +9,9 @@ training rows only. Origins whose window or target touches the interpolated 2020
 removed from training and inner validation (oilfc.cra_data.loss_mask); evaluation drops origins
 whose base or target price is the interpolated one (oilfc.lab.evaluate).
 Sequence models predict all horizons with one network (sample kept if the longest target is in
-the period). Period options (lab_config.yaml, protocol.period_options) can move train_start and map
+the period). Hybrid models multiply an economic anchor (a tabular candidate refitted on exactly its own
+rows for the same year) by a learned gate; the trained network is kept only if it beats the anchor on the
+inner validation year, otherwise the anchor's forecasts are returned. Period options (lab_config.yaml, protocol.period_options) can move train_start and map
 feature names (e.g. basis_y -> basis_spot for 1990-1999).
 """
 from __future__ import annotations
@@ -19,11 +21,11 @@ import pandas as pd
 import torch
 
 from ..cra_data import loss_mask
-from ..train import predict, train_model
+from ..train import _loss_fn, evaluate_loss, predict, train_model
 from ..utils import set_seed
 from .models import CLIP_SD, TensorBatches, build_sequence, fit_tabular
 
-SEQUENCE_MODELS = {"gru", "lstm"}
+SEQUENCE_MODELS = {"gru", "lstm", "hybrid"}
 INTERP_EXCLUSION_ROWS = 31
 
 
@@ -95,10 +97,29 @@ def run_tabular(cfg, store, name, cand, years, opts) -> pd.DataFrame:
     return pd.concat(out, ignore_index=True)
 
 
+def anchor_forecasts(cfg, store, cand, tgt, Y, opts) -> np.ndarray:
+    """(rows, horizons) forecasts of the anchor candidate refitted for year Y (NaN where it has no inputs)."""
+    a = cfg["candidates"][cand["params"]["anchor"]]
+    a = dict(a, params={"zero_mean": cand["params"].get("zero_mean", False), **a.get("params", {})})
+    p, H = cfg["protocol"], cfg["protocol"]["horizons"]
+    X = store[feature_list(cfg, a, opts.get("feature_map"))].values
+    ok = ~np.isnan(X).any(1)
+    A = np.full((len(store), len(H)), np.nan)
+    for j, h in enumerate(H):
+        tr, va, _ = _rows(store, tgt, h, ok, Y, pd.Timestamp(opts.get("train_start", p["train_start"])),
+                          a["params"].get("train_years"))
+        y = tgt[h]["y"]
+        prm = {k: v for k, v in a["params"].items() if k != "train_years"}
+        f, _ = fit_tabular(a["model"], X[tr], y[tr], X[va], y[va], prm)
+        A[ok, j] = f(X[ok])
+    return A
+
+
 def run_sequence(cfg, store, name, cand, years, device, opts, save_dir=None) -> pd.DataFrame:
     p, L, H = cfg["protocol"], cfg["protocol"]["lookback"], cfg["protocol"]["horizons"]
     hmax = max(H)
     params = cand.get("params", {})
+    hybrid = cand["model"] == "hybrid"
     cols = feature_list(cfg, cand, fmap=opts.get("feature_map"))
     F = store[cols].values.astype(np.float64)
     tgt = target_frame(store, H)
@@ -107,7 +128,11 @@ def run_sequence(cfg, store, name, cand, years, device, opts, save_dir=None) -> 
     Y_all = np.column_stack([tgt[h]["y"] for h in H])
     out = []
     for Y in years:
-        tr, va, _ = _rows(store, tgt, hmax, idx_ok, Y, start)
+        idx_y = idx_ok
+        if hybrid:
+            A = anchor_forecasts(cfg, store, cand, tgt, Y, opts)
+            idx_y = idx_ok & ~np.isnan(A).any(1)
+        tr, va, _ = _rows(store, tgt, hmax, idx_y, Y, start)
         tr &= ~np.isnan(Y_all).any(1)
         va &= ~np.isnan(Y_all).any(1)
         train_end = years_bounds(Y)[0]
@@ -118,10 +143,12 @@ def run_sequence(cfg, store, name, cand, years, device, opts, save_dir=None) -> 
         if params.get("zero_mean"):
             ym[:] = 0.0                                                     # no drift (RW anchor)
         Ys = ((Y_all - ym) / ys).astype(np.float32)
+        if hybrid:                                                          # anchor rides along as extra channels
+            Z = np.concatenate([Z, np.nan_to_num((A - ym) / ys).astype(np.float32)], 1)
         win = lambda rows: np.stack([Z[i - L + 1: i + 1] for i in np.flatnonzero(rows)])
         ev_any = np.zeros(len(store), bool)
         for h in H:
-            ev_any |= _rows(store, tgt, h, idx_ok, Y, start)[2]
+            ev_any |= _rows(store, tgt, h, idx_y, Y, start)[2]
         Xtr, Xva = (torch.from_numpy(win(m)).to(device) for m in (tr, va))
         Xev = win(ev_any)                                                   # oilfc.train.predict takes numpy
         ytr, yva = (torch.from_numpy(Ys[m]).to(device) for m in (tr, va))
@@ -129,20 +156,25 @@ def run_sequence(cfg, store, name, cand, years, device, opts, save_dir=None) -> 
         for seed in cand.get("seeds", [0]):
             set_seed(seed)
             model = build_sequence(cand["model"], L, len(cols), Ys.shape[1], params)
+            val_loader = TensorBatches(Xva, yva, 4096, False)
+            if hybrid:                                                      # loss of the anchor alone
+                init_val = evaluate_loss(model.to(device), val_loader, _loss_fn(cfg["training"]["loss"]), device)
             model, hist = train_model(model, TensorBatches(Xtr, ytr, cfg["training"]["batch_size"], True, seed),
-                                      TensorBatches(Xva, yva, 4096, False), cfg, device, verbose=False)
-            pr = predict(model, Xev, device, batch_size=4096) * ys + ym       # unscaled, all outputs
+                                      val_loader, cfg, device, verbose=False)
+            kept = not hybrid or hist["best_val_loss"] < init_val - 1e-6
+            pr = predict(model, Xev, device, batch_size=4096) * ys + ym if kept else A[ev_idx]
             for j, h in enumerate(H):
-                ev_h = _rows(store, tgt, h, idx_ok, Y, start)[2]
+                ev_h = _rows(store, tgt, h, idx_y, Y, start)[2]
                 keep = ev_h[ev_idx]
                 out.append(_out(store, tgt, h, ev_h, pr[keep, j], name, seed, Y))
             if save_dir is not None:
                 save_dir.mkdir(parents=True, exist_ok=True)
-                torch.save({"state_dict": model.state_dict(), "features": cols, "input_mu": mu,
+                torch.save({"state_dict": model.state_dict(), "kept": kept, "features": cols, "input_mu": mu,
                             "input_sd": sd, "target_scale": ys, "target_mean": ym, "params": params, "year": Y},
                            save_dir / f"{Y}_s{seed}.pt")
+            note = "" if not hybrid else (" kept" if kept else " reverted to anchor")
             print(f"  {name} {Y} seed {seed}: {hist['epochs_run']} epochs, val {hist['best_val_loss']:.4f}, "
-                  f"{hist['train_seconds']:.0f}s", flush=True)
+                  f"{hist['train_seconds']:.0f}s{note}", flush=True)
     return pd.concat(out, ignore_index=True)
 
 

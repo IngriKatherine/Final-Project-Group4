@@ -115,7 +115,7 @@ def decide_vs_reference(s: pd.DataFrame, seed_s: pd.DataFrame | None = None) -> 
         if seed_s is not None:
             m = seed_s[seed_s.candidate.str.split("#").str[0] == cand].groupby("candidate")["delta_ref"].mean() * 100
             seed_min = m.min() if len(m) > 1 else np.nan
-        yrs_ok = int((g["years_better_ref"] >= 6).sum())
+        yrs_ok = int((g["years_better_ref"] > g["years"] / 2).sum())     # more than half the years (6 of 11)
         if (d == 0).all() and g["DM_ref_p"].isna().all():
             dec = "reference"
         elif d.mean() < 0 or d.min() < -0.25:

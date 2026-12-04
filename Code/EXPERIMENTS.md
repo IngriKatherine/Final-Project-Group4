@@ -247,6 +247,51 @@ Implication: the defensible text feature is **event counts with the price direct
 as a comparison representation. Prior evidence is weak (GDELT attention significantly worse at 20 days; SF Fed
 sentiment rejected), so the expected gain is small.
 
+### Phase C protocol (pre-registered 2026-12-04, before any news feature was built or scored against prices)
+
+**Event classifier (frozen before use).** Zero-shot DeBERTa-v3 MNLI, template "This text is about {}.", eight
+events with theory signs: supply disruption +, supply increase -, demand strength +, demand weakness -, inventory
+draw +, inventory build -, OPEC cut +, OPEC increase -. Checked on a hand-written set (3 headlines per event, 3
+neutral; no price data): first wording recall 22/24 but "demand strength" fired on 2 of 3 neutral headlines; one
+revision (more specific demand and OPEC wording) gave recall 23/24, top-1 20/24, and at threshold 0.7 one neutral
+false fire and the right balance sign on 19/24. Frozen: revised wording, threshold 0.7, model revisions pinned in
+`lab_config.yaml`.
+
+**Features** (`oilfc/lab/news.py`): per document, signed event hits give a supply balance, a demand balance and
+their sum; FinBERT p(pos) - p(neg); a volume measure. TWIP: averages over an issue's sentences, volume = share of
+sentences with an event; available from the first trading row **after** the Wednesday release, carried at most
+10 rows. FNSPID: headlines pooled over the last 5 trading rows, all dated strictly before the row's date (UTC;
+date-only stamps count as the end of that day), volume = log count minus its trailing 250-row mean (removes the
+source shifts); missing outside 2007-01 .. 2020-06. Networks see missing news as the training mean (0 after
+standardising), so news and no-news models train on identical rows.
+
+**Data built** (before any model run): TWIP 1,146 issues with text, 2002-01-16 .. 2024-01-04 (about 52 a year,
+all of 2012 recovered by probing unlinked URLs; ~49 scored sentences per issue); FNSPID 54,512 unique oil headlines
+(77,289 before removing repeated date-title pairs), 78% with at least one event; scoring took 8 and 4 minutes on
+the A10G. Leakage tests (15) cover news: truncating all inputs at a date, and a fake document dated d changing
+no row dated d or earlier, for both sources.
+
+**Windows.** TWIP: validation 2012-2022 (news from 2002). FNSPID: `val_fn` = 2012-2019 (news from 2007, so the
+first refit has 4 years of news history; 2020 is half covered and excluded); every comparator is rerun on it.
+
+**Candidates** (5 seeds each, team architecture 2 x 64, lookback 60, no hyperparameter search), for each source
+(`twip_*`, `fn_*`): `lstm_{src}_all` (returns + basis + events + FinBERT + volume); ablations `lstm_{src}_event`,
+`lstm_{src}_finbert`, `lstm_{src}_volume` (returns + basis + one news group) and `lstm_{src}_nobasis` (returns +
+all news); `gru_{src}_all`; `hybrid_{src}_gate` (ridge anchor x LSTM trust gate on all inputs); `ridge_basis_{src}`
+(basis + event balances, 8-year window). No-news parents: `lstm_basis` and `gru_basis` (returns + basis: the
+economic LSTM/GRU), `hybrid_basis_gate`, `ridge_basis_roll8`; `lstm_nobasis` uses `lstm_price`.
+Comparators: RW, `lstm_price` (original LSTM), `gru_price`, `lstm_basis`, the Phase B `lstm_econ` (archived,
+validation only), `ridge_basis_roll8`.
+
+**Decision** (selection windows only): the Phase B rule against `ridge_basis_roll8` (mean gain >= +0.10 pp, no
+horizon below -0.10 pp, better in more than half the years at 2+ horizons, every seed's mean gain >= 0), and the
+same rule against the candidate's no-news parent. **Adopted** only if both pass. Ablation contributions are read
+from the parent comparisons. Gains vs `lstm_price` are reported for every candidate.
+
+**Afterwards.** No untouched period has news coverage (TWIP starts 2002; 2004-2011 and 2023-2026 are examined;
+FNSPID ends 2020). An adopted model is run once on 2023-2025 (TWIP) and reported as examined, never used to choose.
+Checkpoints are saved for adopted neural models.
+
 ## Earlier experiments (before the lab), all rejected
 
 | Experiment | Setup | Result vs RW | Where |

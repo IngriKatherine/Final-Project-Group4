@@ -5,7 +5,8 @@ Tabular (one model per horizon, features at the origin row):
   ridge    standardised linear regression, alpha chosen on the inner validation year
   xgb      gradient-boosted trees, fixed shallow settings, early stopping on the inner validation year
 Sequence (one network per refit, window (L, F) -> the three horizons jointly; oilfc.train.train_model):
-  gru, lstm  team RNNForecaster (2 x 64, dropout 0.2) with a 3-output head (benchmarks)
+  gru, lstm  team RNNForecaster (2 x 64, dropout 0.2) with a 3-output head
+  hybrid     AnchoredRNN: the ridge anchor forecast times a learned trust gate (Phase B; reused in Phase C)
 DLinear, TCN, PatchTST, N-HiTS and the multi-task head were rejected and removed (commit 85444fc); the
 Phase B LSTM with economic inputs and the anchored hybrids (residual, trust gate) are in commit 17b10b8.
 """
@@ -65,7 +66,33 @@ def build_sequence(kind: str, L: int, F: int, n_out: int, params: dict) -> nn.Mo
         m = RNNForecaster(F, cell=kind, hidden_size=hidden, num_layers=2, dropout=dropout)
         m.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(hidden, n_out))
         return m
+    if kind == "hybrid":
+        return AnchoredRNN(F, n_out, params.get("cell", "lstm"), params["mode"], hidden, dropout)
     raise ValueError(f"unknown sequence model {kind!r}")
+
+
+class AnchoredRNN(nn.Module):
+    """Economic anchor + recurrent network (team RNNForecaster body, one output per horizon).
+
+    Input (B, L, F + n_out): the feature window, then the anchor forecast (scaled), repeated along the window.
+      residual: anchor + f(window)             the network corrects the anchor
+      gate:     (1 + tanh f(window)) * anchor   the network decides how far to trust it (0 to 2 times)
+    The output layer starts at zero, so the untrained network returns the anchor exactly.
+    """
+
+    def __init__(self, F: int, n_out: int, cell: str, mode: str, hidden: int, dropout: float):
+        super().__init__()
+        if mode not in ("residual", "gate"):
+            raise ValueError(mode)
+        self.F, self.mode = F, mode
+        self.body = RNNForecaster(F, cell=cell, hidden_size=hidden, num_layers=2, dropout=dropout)
+        self.body.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(hidden, n_out))
+        nn.init.zeros_(self.body.head[1].weight)
+        nn.init.zeros_(self.body.head[1].bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        anchor, z = x[:, -1, self.F:], self.body(x[..., :self.F])
+        return anchor + z if self.mode == "residual" else (1 + torch.tanh(z)) * anchor
 
 
 class TensorBatches:
