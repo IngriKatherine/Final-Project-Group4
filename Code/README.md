@@ -30,8 +30,14 @@ Run every script from inside `Code/`.
 | 6 | `06_run_experiments.py` | Main grid: {LSTM, GRU} × {price only, all drivers, reduced set} × horizons × seeds | `results/tables/main_results.csv` | Modeling |
 | 7 | `07_ablations.py` | One-factor ablations: hidden size, layers, lookback, dropout | `results/tables/ablations.csv`, `results/figures/ablation_*.png` | Modeling |
 | 8 | `08_make_figures_tables.py` | Final comparison against the baselines, Diebold–Mariano tests, report figures | `results/tables/final_comparison.*`, `dm_tests.csv`, `results/figures/*` | Shared |
+| 10 | `10_regimes.py` | Markov-switching (calm / stressed) volatility regimes of WTI, fitted on train only; filtered regime probability per day; every model's test errors split by regime | `results/regimes/regime_probs.csv`, `results/tables/regimes_params.*`, `regime_episodes.csv`, `errors_by_regime.*`, `results/figures/regimes_wti.png` | Regimes |
+| 11 | `11_regime_rnn.py` | Regime shifting inside the networks: P(stressed) as an extra input (`*_regime` feature sets) and regime-switching LSTM/GRU (`rslstm`, `rsgru`: one output head per regime, blended by P(stressed)); compares each with the same network without the regime | `results/tables/regime_rnn_comparison.*` (+ the usual run files) | Regimes |
+| 12 | `12_vol_forecast.py` | Forecasting risk instead of price: realized volatility of WTI over the next 5 and 20 days. LSTM/GRU (returns; returns + VIX + regime probability) vs naive, HAR-RV, GARCH, GJR-GARCH and the Markov-switching model; QLIKE loss, Diebold–Mariano with Holm correction, by regime | `results/predictions_vol/*`, `results/tables/vol_forecast*.{csv,md}`, `results/figures/vol_forecast_h*.png` | Regimes |
 | – | `sample_start_check.py` | Does dropping USD_BROAD (and starting the sample in 2003) change accuracy? Decided on validation data only | `results/sample_start_check/*` | Data & baselines |
-| – | image CNN script *(in progress)* | CNN on price-chart images (Ren et al., 2024): each window of prices drawn as a picture, predicts up / down | `results/predictions/imgcnn_price_only_h<h>_s<seed>.csv` | Image CNN |
+| 9 | `09_image_cnn.py` | CNN on price-chart images (Ren et al., 2024): each 20-day window of WTI futures OHLCV drawn as a 32×60 picture, predicts up / down; scores every model's direction on the same test days. See [`README_image_cnn.md`](README_image_cnn.md) | `results/predictions/image_cnn_*.csv`, `results/tables/direction_comparison*.md` | Image CNN |
+| 22 | `22_image_cnn_feature.py` | Walk-forward CNN P(up) for every day from 2005 (each year predicted by a CNN trained only on earlier years) | `results/cnn_feature/cnn_prob.csv`, `cnn_prob_quality.csv` | Image CNN |
+| 23 | `23_cra_cnn_feature.py` | Issue #10 Chronos-feature LSTM with the CNN P(up) as an extra input, vs the same model without it | `results/cra/followup_cnn/tables/*` | Image CNN |
+| 24 | `24_rnn_cnn_feature.py` | Original LSTM / GRU with and without the CNN input on identical samples; optional SHAP rank of the input | `results/cnn_feature/rnn/tables/*` | Image CNN |
 | – | `satellite/s00`–`s07` | Strait of Hormuz track: Sentinel-2 images → ship detector (Faster R-CNN) → oil-supply series calibrated with IMF PortWatch → `data/processed/satellite_features.csv` | see [`satellite/README.md`](satellite/README.md) | Satellite |
 | – | 2026 forecasts | LSTM / GRU on 2026 with price only, + AIS supply, + satellite supply, + both | `results/predictions_2026/*.csv` | Satellite + Modeling |
 
@@ -58,8 +64,20 @@ Diebold–Mariano tests and the presentation treat all models the same way:
 |-------|------|
 | Random walk, ARIMA, ARIMAX | `results/predictions/baseline_(rw\|arima\|arimax)_h<h>.csv` |
 | LSTM, GRU | `results/predictions/(lstm\|gru)_<inputs>_h<h>_s<seed>.csv` |
-| Image CNN | `results/predictions/imgcnn_price_only_h<h>_s<seed>.csv` (optional `prob_up` column) |
+| Image CNN | `results/predictions/image_cnn_<style>_h<h>[_yearly]_s<seed>.csv` and `_avg.csv` (seed mean). Direction only: `true_up, prob_up, pred_up` instead of `pred_price` |
 | 2026 forecasts | `results/predictions_2026/<model>_<inputs>_h<h>_s<seed>.csv`, inputs `price_only`, `ais`, `satellite`, `satellite_ais` |
+
+### Image CNN
+
+```bash
+python 01_fetch_data.py                     # also saves data/raw/ohlcv_WTI.csv (data.ohlcv_tickers)
+python 09_image_cnn.py                      # replication on our split; --retrain yearly = paper's design
+python 22_image_cnn_feature.py --refresh    # walk-forward CNN P(up); --refresh extends OHLCV into 2026
+python 23_cra_cnn_feature.py                # needs the 20_cra_followup_train.py results
+python 24_rnn_cnn_feature.py --shap
+```
+
+Methods, results and caveats: [`README_image_cnn.md`](README_image_cnn.md).
 
 ### Satellite track and 2026
 
@@ -100,6 +118,9 @@ See [`presentation/README.md`](presentation/README.md) for the slides and presen
 | `models.py` | `RNNForecaster`: stacked LSTM or GRU with a linear head on the last hidden state |
 | `train.py` | Adam training loop with early stopping, LR schedule, gradient clipping; `predict` |
 | `metrics.py` | RMSE, MAE, MAPE, directional accuracy, Diebold–Mariano test with the HLN correction |
+| `imaging.py` | OHLCV cleaning and 32×60 chart images (paper style, no volume, Jiang et al. style) |
+| `direction.py` | Direction metrics: accuracy, balanced F1, Pesaran–Timmermann test, AUC |
+| `cnn_feature.py` | Walk-forward CNN feature: yearly splits, alignment to each pipeline's calendar, dataset builder with the extra input |
 
 ## Design decisions (and why)
 
@@ -123,6 +144,7 @@ Code/
 ├── config.yaml
 ├── requirements.txt
 ├── 01_fetch_data.py … 08_make_figures_tables.py
+├── 09_image_cnn.py, 22–24_*cnn_feature.py   # image CNN (README_image_cnn.md)
 ├── sample_start_check.py
 ├── oilfc/                # shared package
 ├── satellite/            # Strait of Hormuz track (s00–s07, hormuz/ package, tests/)
@@ -136,6 +158,7 @@ Code/
 │   ├── predictions/      # test-period forecasts, one CSV per run
 │   ├── predictions_2026/ # 2026 forecasts with satellite / AIS supply
 │   ├── models/           # .pt checkpoints (git-ignored)
+│   ├── cnn_feature/      # walk-forward CNN P(up) (22) and the original-pipeline comparison (24)
 │   └── shap/             # (optional) driver ranking for the reduced input set
 └── notebooks/            # exploratory work only; final code goes in the scripts
 ```

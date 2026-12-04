@@ -20,9 +20,9 @@ import argparse
 
 import torch
 
-from oilfc.data import build_datasets, predictions_frame, to_price, torch_loader
+from oilfc.data import REGIME_COL, build_datasets, predictions_frame, to_price, torch_loader
 from oilfc.metrics import all_metrics
-from oilfc.models import build_model, count_parameters
+from oilfc.models import REGIME_SWITCHING, build_model, count_parameters
 from oilfc.train import predict, train_model
 from oilfc.utils import get_device, load_config, load_json, override, path, run_name, save_json, set_seed
 
@@ -47,7 +47,12 @@ def run_single(cfg: dict, model_type: str, feature_set, horizon: int, seed: int,
               f"train {len(tr.y)}  val {len(va.y)}  test {len(te.y)} | device {device}")
 
     t = cfg["training"]
-    model = build_model(cfg, n_features=len(prep.feature_names))
+    gate = None
+    if model_type in REGIME_SWITCHING:
+        if prep.feature_names[-1] != REGIME_COL:
+            raise ValueError(f"{model_type} needs a *_regime feature set (P_STRESS as the last input)")
+        gate = (float(prep.x_scaler.mean_[-1]), float(prep.x_scaler.scale_[-1]))
+    model = build_model(cfg, n_features=len(prep.feature_names), gate=gate)
     model, history = train_model(
         model,
         torch_loader(tr, t["batch_size"], shuffle=True, num_workers=t["num_workers"]),
@@ -88,8 +93,10 @@ def run_single(cfg: dict, model_type: str, feature_set, horizon: int, seed: int,
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="lstm", choices=["lstm", "gru"])
-    ap.add_argument("--features", default="all", help="price_only | all | shap_selected")
+    ap.add_argument("--model", default="lstm", choices=["lstm", "gru", "rslstm", "rsgru"],
+                    help="rslstm / rsgru: regime-switching heads, need a *_regime feature set")
+    ap.add_argument("--features", default="all",
+                    help="price_only | all | shap_selected | price_regime | all_regime | shap_regime")
     ap.add_argument("--horizon", type=int, default=1)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--force", action="store_true", help="retrain even if results exist")

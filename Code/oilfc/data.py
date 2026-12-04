@@ -23,6 +23,13 @@ from .utils import load_json, path
 # Columns that are rates / spreads (can be <= 0): use first differences, not log returns.
 RATE_COLUMNS = {"UST10Y", "UST2Y", "FEDFUNDS", "BREAKEVEN10Y"}
 
+# Regime input (10_regimes.py): the FILTERED probability of the stressed-volatility regime,
+# P(S_t = stressed | returns up to t), from a Markov-switching model fitted on train only.
+# It enters untransformed (it is already a probability) and is always the LAST column, so
+# the regime-switching networks in models.py know where to find their gate.
+REGIME_COL = "P_STRESS"
+REGIME_SETS = {"price_regime": "price_only", "all_regime": "all", "shap_regime": "shap_selected"}
+
 
 # -----------------------------------------------------------------------------
 # Loading and transforms
@@ -61,6 +68,29 @@ def to_price(y_pred: np.ndarray, base_price: np.ndarray, transform: str) -> np.n
     return y_pred
 
 
+def load_regime_feature(cfg: dict, index: pd.DatetimeIndex) -> pd.Series:
+    """Filtered P(stressed) from 10_regimes.py, aligned to `index`.
+
+    Refuses a regime fit that used data after split.train_end (its parameters would have
+    seen the validation or test period) or a different target series.
+    """
+    rdir = path(cfg, "results_dir", "regimes")
+    probs_file, info_file = rdir / "regime_probs.csv", rdir / "fit_info.json"
+    if not probs_file.exists():
+        raise FileNotFoundError(f"{probs_file} not found - run 10_regimes.py first.")
+    info = load_json(info_file)
+    if pd.Timestamp(info["fit_end"]) > pd.Timestamp(cfg["split"]["train_end"]):
+        raise ValueError(f"regime model was fitted up to {info['fit_end']}, after train_end "
+                         f"{cfg['split']['train_end']}: rerun 10_regimes.py with --fit-end train")
+    if info["target"] != cfg["data"]["target"]:
+        raise ValueError(f"regime model is for {info['target']}, config target is {cfg['data']['target']}")
+    p = pd.read_csv(probs_file, index_col=0, parse_dates=True)["p_stress_filtered"]
+    p = p.reindex(index).ffill()        # same business-day calendar; ffill only covers holidays
+    if p.isna().any():
+        raise ValueError(f"no regime probability for {int(p.isna().sum())} dates, first {p.index[p.isna()][0].date()}")
+    return p.rename(REGIME_COL)
+
+
 # -----------------------------------------------------------------------------
 # Feature sets
 # -----------------------------------------------------------------------------
@@ -70,10 +100,14 @@ def feature_columns(cfg: dict, feature_set: str | list, horizon: int, all_cols: 
     price_only    : only the target's own history
     all           : every available series
     shap_selected : target + exogenous drivers chosen by 05_shap_analysis.py
+    price_regime / all_regime / shap_regime : the set above + P_STRESS (last column)
     list          : explicit list of columns
     """
     target = cfg["data"]["target"]
-    others = [c for c in all_cols if c != target]
+    if isinstance(feature_set, str) and feature_set in REGIME_SETS:
+        base = feature_columns(cfg, REGIME_SETS[feature_set], horizon, all_cols)
+        return base + [REGIME_COL]
+    others = [c for c in all_cols if c not in (target, REGIME_COL)]
     if isinstance(feature_set, (list, tuple)):
         chosen = list(feature_set)
     elif feature_set == "price_only":
@@ -129,6 +163,8 @@ def build_datasets(cfg: dict, feature_set, horizon: int, lookback: int | None = 
 
     levels = load_levels(cfg) if levels is None else levels
     feats = make_features(levels, cfg)
+    if isinstance(feature_set, str) and feature_set in REGIME_SETS:
+        feats = feats.join(load_regime_feature(cfg, feats.index))
     cols = feature_columns(cfg, feature_set, horizon, list(feats.columns))
     feats = feats[cols]
 
