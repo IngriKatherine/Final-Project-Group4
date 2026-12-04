@@ -1,0 +1,7 @@
+written 2026-12-04T09:06:24+00:00 before the first final-period run
+91d7d6b2dc08ca00c3f53fc94dc461356d3923c3b5ddfa6649d2c79c4d192ab7  lab_config.yaml
+7775e3810fff2a6c524307fb085abb0efac94caa85144de57df1cbc46c30205e  30_forecast_lab.py
+c64f68d2ed4327319dc5ef87dfe0e503a6dbe22ef8541b5a3599fbe447820923  oilfc/lab/data.py
+ac088880f177f44917ac46aa9fc03b94cb74119855ac36c14d9430571f74fb00  oilfc/lab/models.py
+e2abeabf682a21538758b19707afa76954d5fe1f9f36f5783012f243e455f223  oilfc/lab/protocol.py
+02463e2e1de0a66e8b9cd966ea36cc8aaa478be594d3a58642132abd840a508d  oilfc/lab/evaluate.py
