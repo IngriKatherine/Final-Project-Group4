@@ -211,6 +211,42 @@ R4 (full futures curve after April 2024 from free data): Yahoo serves only live 
 2023); every expired contract (CLK24 ... CLH26) returns "not found", so the curve cannot be rebuilt for
 2024-04 .. 2026 from free sources. Not pursued; the deployable model stays front-month only.
 
+## Phase C: oil news and NLP (feasibility, 2026-12-04; no experiment run yet)
+
+Goal: test whether oil-specific news sentiment or events, together with the basis and prices, improve a
+multivariate LSTM/GRU. GDELT (attention, tone) and the SF Fed index were tested or blocked before and are not
+repeated. Nothing below was scored against prices.
+
+**Data availability** (the protocol trains from 2000 and selects on 2012-2022):
+
+| Source | Frequency | 2000-2011 (training) | 2012-2022 (validation) | Access | Verdict |
+|---|---|---|---|---|---|
+| EIA *This Week in Petroleum* (analysis text) | weekly, Wednesday | from 2002 | complete (about 52 issues a year) | public domain; ~1,100 issues of ~2,000 words (`twipprint.html` to 2015, `analysis_print.php` after) | usable now |
+| FNSPID `All_external.csv` (HF `Zihan1004/FNSPID`, 5.7 GB, streamed and filtered) | daily | **2007 onward only** | 2012-2019 complete, 2020 to June, 2021-2022 missing | free; 77,289 oil headlines; half carry a time of day | usable only for 2012-2019 with training from 2007; sources shift from Reuters/Bloomberg (2007-2016) to SeekingAlpha/Benzinga (2017-2020) |
+| The Guardian Open Platform | daily, full text | 1999 onward | complete | free developer key needed (the public `test` key returns HTTP 401) | best daily source, pending key |
+| NYT Archive API | daily, headline + abstract | complete | complete | free key needed; one request per month (~340 in total) | good daily source, pending key |
+| HF oil-news datasets (fliarbi 2019-2026, newsdata01 <10k rows, gunnybd01 2023+) | daily | no | partial | free | not usable: no training years |
+| Hashami & Maldonado Reuters headlines (GitHub) | daily | no (2014+) | partial | no license; only derived Brent sentiment published | not usable |
+
+**Sentiment representations tested on hand-written oil headlines (A10G):**
+
+* **FinBERT (ProsusAI) is not oil-directional.** "Oil prices surge as OPEC agrees deep output cuts" scores
+  negative (0.66), "Saudi Arabia raises crude output, prices tumble" positive (0.77), "U.S. crude stockpiles fall
+  more than expected" negative (0.97): it scores news for the economy and companies, not for the oil price.
+  Throughput 6,454 headlines/s. Licence CC BY-NC-SA 4.0 (non-commercial: fine for a course project).
+* **CrudeBERT** (FinBERT fine-tuned for crude oil) returns almost the same probabilities for every headline in this
+  environment (about 0.06 / 0.4 / 0.5), and its training headlines (2005-2019 examples) overlap our periods: not used.
+* **Zero-shot NLI direction** ("oil prices will rise / fall", DeBERTa-v3 MNLI) is right only when the headline
+  already reports the move ("surge" +1.00, "slumps" -0.98): that is the realised return, already a model input.
+  For news whose effect is still ahead it fails (Saudi attack +0.10, Libya shutdown -0.12, OPEC+ output rise +0.42).
+* **Zero-shot event classes work**: supply disruption (attack, Libya: 1.00), demand weakness (China slowdown: 1.00),
+  supply increase (Saudi, OPEC+, shale), inventories (recognised, but build vs draw is not). 1,232 headlines/s.
+
+Implication: the defensible text feature is **event counts with the price direction set by economic theory**
+(disruption and demand strength up; supply increase and demand weakness down), not raw polarity, plus FinBERT
+as a comparison representation. Prior evidence is weak (GDELT attention significantly worse at 20 days; SF Fed
+sentiment rejected), so the expected gain is small.
+
 ## Earlier experiments (before the lab), all rejected
 
 | Experiment | Setup | Result vs RW | Where |
