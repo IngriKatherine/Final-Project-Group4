@@ -5,6 +5,8 @@ reported selectively. Methodology and conclusions: [`README_research.md`](README
 
 * Pipeline: `30_forecast_lab.py` + `lab_config.yaml` + `oilfc/lab/`. Full search code (all
   rejected implementations): commit `85444fc`. Earlier experiments (GDELT, combination): commit `cd1f1f0`.
+  Phase B (maturity/asymmetric basis, LSTM with economic inputs, anchored hybrids, combination): commit
+  `17b10b8`, scores in `results/lab/tables/phaseB_scores.csv`.
 * Metric: rel = 1 - RMSE / RMSE_RW on prices, by horizon (1, 5, 20 trading days). Decision on
   **validation 2012-2022 only** (11 rolling annual refits): < 0 reject, 0-1% insufficient, 1-3%
   investigate if better than the RW in most years, 3-5% retain, > 5% strong.
@@ -179,6 +181,31 @@ the end of Y-2 train, Y-1 tunes, futures lagged one day; training starts 1986 (1
 Family (Holm over 12, the same as the earlier held-out family since nothing new was accepted): ridge_basis_roll8
 (primary), ridge_basis, ridge_basis_smooth, futures_forecast. Benchmarks, reported without claims: ar1,
 xgb_technical, gru_price (3 seeds), lstm_price, lstm_econ and combo_ridge_lstm (5 seeds; not selected).
+Hash file `results/lab/tables/pre_preregistration.txt` matches commit `fcd29b6` for all six files.
+
+R3 result (n = 2,223 per horizon; rel vs RW, years better of 10, CW p: Holm within the family, raw for benchmarks):
+
+| Model | h=1 | h=5 | h=20 |
+|---|---|---|---|
+| **ridge_basis_roll8 (primary)** | **+0.51%**, 8, **0.005** | +0.23%, 8, 0.055 | -0.54%, 4, 1.0 |
+| ridge_basis | +0.52%, 8, 0.005 | +0.25%, 8, 0.055 | -0.51%, 4, 1.0 |
+| ridge_basis_smooth | +0.13%, 8, 0.086 | +0.18%, 4, 0.28 | -0.94%, 3, 1.0 |
+| futures_forecast | -2.92%, 3, 0.021 | -0.07%, 5, 0.055 | +0.52%, 3, 0.16 |
+| ar1 | +0.05%, 5, 0.28 | +0.37%, 8, 0.018 | -0.09%, 7, 0.78 |
+| xgb_technical | -0.07%, 6, 0.086 | -2.07%, 4, 0.40 | -2.52%, 5, 0.41 |
+| gru_price (3 seeds) | +0.15%, 7, 0.010 | +0.66%, 6, 0.002 | -1.02%, 4, 0.80 |
+| lstm_price (5 seeds) | -0.01%, 6, 0.11 | -0.02%, 5, 0.063 | -0.87%, 4, 0.79 |
+| lstm_econ (not selected) | -0.16% | -1.01% | -2.43% |
+| combo_ridge_lstm (not selected) | +0.28% | -0.15% | -1.05% |
+
+* The 1-day basis signal replicates in a third independent period (significant after Holm); 5 days is positive
+  in 8 of 10 years but not significant after Holm; the 20-day gain does **not** replicate.
+* The GRU benchmark's 5-day gain is a raw p for a benchmark outside the family; no claim is made from it.
+* The not-selected Phase B models are worse than the reference at every horizon, consistent with rejecting them.
+
+Cleanup: the rejected Phase B code (maturity and asymmetric features, expiry calendar, hybrids, combination)
+and their predictions were removed from the active pipeline; every retained forecast in all four periods was
+regenerated with the cleaned code (neural and 1990s exact, ridge within 4e-15).
 
 R4 (full futures curve after April 2024 from free data): Yahoo serves only live contracts (e.g. CLF27 from
 2023); every expired contract (CLK24 ... CLH26) returns "not found", so the curve cannot be rebuilt for

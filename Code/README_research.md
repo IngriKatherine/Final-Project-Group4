@@ -9,20 +9,29 @@ Branch `aditi-shukla`. Every candidate, including the failures, is listed in
 * **One information source genuinely improves on the random walk (RW): the WTI futures term
   structure**, here the gap between the front-month futures price and the spot price (the basis).
   A one-feature, drift-free ridge regression on it:
+  * In **1990-1999**, a decade no experiment had used (pre-registered, run once), it beats the RW at
+    1 day (+0.51%, Holm p = 0.005, 8 of 10 years) and 5 days (+0.23%, p = 0.055), but **not at 20 days
+    (-0.54%)**.
   * In **2004-2011**, a period no experiment had ever evaluated, it beats the RW at 1 day (+0.59%
     RMSE) and 5 days (+0.82%). Both are significant after Holm correction (p = 0.013). At 20 days it
     gains +0.36%, better in 8 of 8 years (p = 0.20).
   * In **validation 2012-2022** it gains +0.15% / +0.59% / +1.38%.
   * In **2023-2026** (already examined in earlier experiments) it gains +0.05% / +0.04% / +3.23%.
     None of these is significant: this period can only detect MSE gains above about 10%.
-* **The gains are real but small.** Under 1% RMSE at 1-5 days, and 0.4-3% at 20 days. They are
-  statistically detectable over long samples and economically modest.
+* **The gains are real but small, and robust only at short horizons.** The 1-day gain is significant
+  in two independent decades (1990s, 2004-2011); 5 days is positive in every period; the 20-day gain
+  (0.4-3% elsewhere) did not replicate in the 1990s.
 * **Nothing else beat the RW**, out of 38 candidates. That includes:
   * deep architectures: GRU, TCN, PatchTST, N-HiTS, DLinear, multi-task GRU;
   * decomposition hybrids: wavelet, VMD, EMD;
   * cross-asset and oil-fundamental predictors: inventories, real activity;
   * news sentiment: SF Fed index, GDELT attention.
   Adding market features to networks hurt by 10-34% at 20 days.
+* **Deep learning with the basis (Phase B, section 6a).** Giving the LSTM the basis turns it from
+  worse than the RW to better at every validation horizon (+0.83% at 20 days vs -1.65% without), but
+  no neural design (LSTM with economic inputs, ridge + LSTM residual, LSTM trust gate, ridge/LSTM
+  combination) improves on the one-feature ridge. Better economic specifications (maturity-adjusted or
+  asymmetric basis) did not either.
 * **Removing the drift matters.** Models that estimate a mean return inherit the 2000-2010 oil
   boom and lose to the RW. Fixing the drift at zero, as the RW does, improved every model tested.
 
@@ -40,9 +49,9 @@ metric is rel = 1 - RMSE / RMSE_RW.
 | `lab_config.yaml` | data sources, timing rules, protocol, pre-registered held-out family, candidates |
 | `oilfc/lab/data.py` | download (with checksums) and the feature store, all timing rules in one place |
 | `oilfc/lab/protocol.py` | rolling-origin annual refits shared by every model |
-| `oilfc/lab/models.py` | ridge, XGBoost, futures forecast, GRU (team `RNNForecaster` + `oilfc.train.train_model`) |
+| `oilfc/lab/models.py` | ridge, XGBoost, futures forecast, GRU and LSTM (team `RNNForecaster` + `oilfc.train.train_model`) |
 | `oilfc/lab/evaluate.py` | metrics and tests (reuses `oilfc/metrics.py`, `oilfc/cra_metrics.py`) |
-| `tests/test_lab.py` | leakage tests (9) |
+| `tests/test_lab.py` | leakage tests (11) |
 | `results/lab/` | predictions per period, score tables, pre-registration hashes, figure |
 
 ```bash
@@ -50,12 +59,13 @@ cd Code
 pip install -r requirements.txt
 python 30_forecast_lab.py data                         # raw data (only what is missing) + feature store
 python -m pytest tests/test_lab.py -q
-python 30_forecast_lab.py run ridge_basis_roll8 --period val    # or final / early
+python 30_forecast_lab.py run ridge_basis_roll8 --period val    # or final / early / pre
+python 30_forecast_lab.py run lstm_price --period val --save-models   # checkpoints per refit year and seed
 python 30_forecast_lab.py report --period early
 ```
 
-Everything reproduces bit for bit: every saved forecast in all three periods was regenerated after
-the cleanup with a maximum difference of 0, including the GPU-trained GRU.
+Everything reproduces: every saved forecast in all four periods was regenerated after each cleanup
+(GRU and LSTM on the GPU and all 1990s forecasts exactly; ridge within 4e-15, floating-point rounding).
 
 ## 3. Protocol and integrity
 
@@ -69,6 +79,11 @@ the cleanup with a maximum difference of 0, including the GPU-trained GRU.
     **examined**, since earlier experiments looked at it.
   * 2004-2011 had only ever been training data, so I added it as a further held-out period for the
     same fixed family, with its own hash.
+  * 1990-1999 had never been used by any experiment. FRED spot was extended back to 1986 (the
+    download refuses to extend if any stored value changes; 8,594 overlapping days were identical).
+    Yahoo's CL=F starts in 2000, so the period uses EIA's contract-1 settlement for the basis
+    (correlation 0.997 with Yahoo where both exist). The family was pre-registered (hash matches
+    commit `fcd29b6`) and run once.
 * **Timing.**
   * Futures prices enter with a one-day lag.
   * WTI features use prices up to the forecast day.
@@ -88,7 +103,8 @@ the cleanup with a maximum difference of 0, including the GPU-trained GRU.
   dropped, and forecasts whose base or target is that day are not scored.
 * **Multiple comparisons.**
   * Holm over all 114 validation tests: nothing survives; the smallest adjusted p is 0.15.
-  * Holm over the 12 pre-registered held-out tests per period: two survive, in 2004-2011.
+  * Holm over the 12 pre-registered held-out tests per period: two survive in 2004-2011, one in
+    1990-1999 (1 day, p = 0.005).
   * Clark-West tests predictive content against the nested RW. A significant CW with a negative RMSE
     gain (the raw futures forecast at 1 day) means the signal is real but over-applied.
 
@@ -149,6 +165,22 @@ pre-registered family (benchmarks: raw p).
 | XGBoost, technical | 1.873 | +0.02% | 0.15 | 4.100 | -0.30% | 0.12 | 8.149 | -1.03% | 0.28 |
 | GRU, team architecture (3 seeds) | 1.887 | -0.71% | 0.59 | 4.162 | -1.84% | 0.56 | 8.707 | -7.94% | 0.92 |
 
+**1990-1999 (never used before, n = 2,223 per horizon; EIA front-month basis)**
+
+| Model | h=1 RMSE | rel | p | h=5 RMSE | rel | p | h=20 RMSE | rel | p |
+|---|---|---|---|---|---|---|---|---|---|
+| Random walk | 0.618 | | | 1.244 | | | 2.210 | | |
+| **ridge_basis_roll8 (primary)** | 0.615 | +0.51% | **0.005** | 1.241 | +0.23% | 0.055 | 2.222 | -0.54% | 1.0 |
+| ridge_basis | 0.615 | +0.52% | **0.005** | 1.241 | +0.25% | 0.055 | 2.221 | -0.51% | 1.0 |
+| futures price as forecast | 0.636 | -2.92% | 0.021 | 1.245 | -0.07% | 0.055 | 2.198 | +0.52% | 0.16 |
+| AR(1) | 0.618 | +0.05% | 0.28 | 1.240 | +0.37% | 0.018 | 2.212 | -0.09% | 0.78 |
+| XGBoost, technical | 0.618 | -0.07% | 0.086 | 1.270 | -2.07% | 0.40 | 2.266 | -2.52% | 0.41 |
+| GRU, team architecture (3 seeds) | 0.617 | +0.15% | 0.010 | 1.236 | +0.66% | 0.002 | 2.233 | -1.02% | 0.80 |
+| LSTM, team architecture (5 seeds) | 0.618 | -0.01% | 0.11 | 1.244 | -0.02% | 0.063 | 2.229 | -0.87% | 0.79 |
+
+Benchmark p values are raw (outside the pre-registered family); no claim is made from the GRU's
+5-day result.
+
 **2023-2026 (examined before, n = 976 per horizon)**
 
 | Model | h=1 rel | h=5 rel | h=20 rel | h=20 p |
@@ -175,10 +207,40 @@ For the primary it gives p = 0.010 / 0.008 / 0.046 at 1 / 5 / 20 days
 but below 1% RMSE. At 20 days the gain is larger (up to 3-4% in some years) but noisier. No
 single period has the power to confirm it.
 
+## 6a. Phase B: can deep learning use the basis better? (validation 2012-2022)
+
+Pre-registered before any run (`EXPERIMENTS.md`): candidates, thresholds (accept if the mean gain over
+`ridge_basis_roll8` is at least 0.10 pp, no horizon worse by more than 0.10 pp, better in 6 of 11 years
+at 2 or more horizons, and every neural seed at least as good on average; reject if worse on average),
+5 seeds per network, and a single confirmation on 1990-1999.
+
+| Approach | Idea | rel vs RW h1 / h5 / h20 | vs ridge_basis_roll8 | Decision |
+|---|---|---|---|---|
+| ridge_basis_roll8 | reference | +0.15 / +0.59 / +1.38% | | |
+| maturity-adjusted basis (ridge) | spot converges to futures by expiry | +0.03 / +0.15 / +1.31% | worse at all | reject |
+| asymmetric basis (ridge) | contango and backwardation differ | +0.18 / +0.42 / +0.96% | worse on average | reject |
+| LSTM, returns only | team model in this protocol | -0.05 / -0.42 / -1.65% | | benchmark |
+| LSTM + economic inputs | basis, maturity-adjusted basis, days to expiry, volatility | +0.09 / +0.75 / +0.83% | worse on average; seeds -1.0 to +0.6% at 20 days | reject |
+| ridge + LSTM residual | the network corrects the ridge (starts at it) | +0.15 / +0.52 / -0.17% | worse at 20 days | reject |
+| LSTM trust gate | (1 + tanh g) x ridge: the network learns when to trust the basis | +0.19 / +0.56 / +1.06% | worse on average | reject |
+| ridge/LSTM average (post-hoc) | equal weights, nothing fitted | +0.26 / +0.91 / +1.42% | better on average, but negative with 2 of 5 seeds | no gain |
+
+* The basis is what makes a recurrent network beat the RW, a useful course result: the same LSTM goes
+  from -1.65% to +0.83% at 20 days when it sees the basis.
+* The networks cannot do better than a linear use of it. The hybrids start at the ridge forecast and
+  keep the trained network only if it beats the ridge on the inner validation year; the gate was kept
+  in 22 of 55 refits and the residual in 39, and neither improved out of sample.
+* The combination's validation edge depends on the network's random seed, and in 1990-1999 it is worse
+  than the ridge at every horizon (+0.28 / -0.15 / -1.05% vs RW).
+* The futures curve after April 2024 (to deploy the curve model) is not available from free sources:
+  Yahoo serves live contracts only.
+
 ## 7. Limitations
 
 * 2023-2026 was examined before. 2004-2011 was added after the final run, though its family was
-  fixed beforehand.
+  fixed beforehand. 1990-1999 uses the EIA futures settlement for the basis instead of Yahoo.
+* The 20-day result is inconsistent across periods (+3.2% in 2023-2026, +0.4% in 2004-2011, -0.5% in
+  1990-1999); only the 1-day result is significant in more than one period.
 * The full futures curve after April 2024 needs paid data (CME DataMine, Barchart, Databento and
   others). The deployable model uses only the front month.
 * FRED and Yahoo series are current vintages. Spot and futures settlements are not revised, so
@@ -194,12 +256,15 @@ single period has the power to confirm it.
    LSTM/GRU grid, Chronos-2, GDELT news, forecast combination and the 38-candidate search here. It is
    the main, well-supported finding.
 2. **Present the term-structure ridge as the one verified improvement.** Describe it as small:
-   under 1% at 1-5 days, significant only in the long 2004-2011 sample; up to about 3% at 20 days,
-   consistent in sign across periods but not individually significant. Use `ridge_basis_roll8`,
-   the pre-registered primary.
-3. **Do not report** gains from decompositions, news or deep architectures. They disappear under
+   about 0.5% RMSE at 1 day, significant in two independent decades (1990-1999 and 2004-2011);
+   smaller and less certain at 5 days; not reliable at 20 days (it lost to the RW in the 1990s).
+   Use `ridge_basis_roll8`, the pre-registered primary.
+3. **For the deep learning part, show what the basis does for the LSTM**: it turns a network that
+   loses to the RW into one that beats it at every horizon, but the best neural designs (economic
+   inputs, residual correction, trust gate) still match rather than beat a one-feature linear model.
+4. **Do not report** gains from decompositions, news or deep architectures. They disappear under
    leakage-free, rolling-origin evaluation.
-4. **Possible extensions** (not justified within this budget):
+5. **Possible extensions** (not justified within this budget):
    * a licensed futures curve (contracts 1-12, 2024 onward) to deploy the stronger curve model;
    * forecasts made from December 2026 onward, the only truly untouched test.
 
@@ -207,9 +272,9 @@ single period has the power to confirm it.
 
 | Series | Source | Used in |
 |---|---|---|
-| WTI spot | FRED `DCOILWTICO` (EIA) | target, all models |
+| WTI spot | FRED `DCOILWTICO` (EIA), from 1986 | target, all models |
 | WTI front-month futures | Yahoo `CL=F` | retained model |
-| WTI futures contracts 1, 2, 4 | EIA `RCLC1d`, `RCLC2d`, `RCLC4d` (ends 2024-04-05) | curve models |
+| WTI futures contracts 1, 2, 4 | EIA `RCLC1d`, `RCLC2d`, `RCLC4d` (1983 to 2024-04-05) | curve models; contract 1 is the basis for 1990-1999 |
 | Brent, NY Harbor heating oil and gasoline, 10-year yield, 3-month bill, CAD and NOK per USD, Kilian real activity | FRED `DCOILBRENTEU`, `DHOILNYH`, `DGASNYH`, `DGS10`, `DTB3`, `DEXCAUS`, `DEXNOUS`, `IGREA` | search (rejected) |
 | Dollar index, VIX, S&P 500, XLE | Yahoo `DX-Y.NYB`, `^VIX`, `^GSPC`, `XLE` | search (rejected) |
 | US commercial crude stocks | EIA `WCESTUS1` | search (rejected) |

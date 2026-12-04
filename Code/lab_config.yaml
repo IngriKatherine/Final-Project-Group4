@@ -3,6 +3,7 @@
 # Variations are entries under `candidates`, never new scripts.
 # Active candidates only. The full search (38 candidates, all rejected configurations and their
 # scores) is recorded in EXPERIMENTS.md and results/lab/tables/search_*.csv; its code is commit 85444fc.
+# Phase B (7 candidates, all rejected): EXPERIMENTS.md, results/lab/tables/phaseB_scores.csv, commit 17b10b8.
 # =============================================================================
 
 paths:
@@ -66,11 +67,6 @@ feature_groups:
   curve: [slope12, slope14, d_slope14_5, basis_spot]      # EIA futures, ends 2024-04
   basis: [basis_y]                                        # front futures vs spot, Yahoo, to 2026
   basis_smooth: [basis_y_ma5]
-  # Phase B ("{h}": one column per horizon; tabular models use the forecast horizon's column)
-  basis_tau: ["basis_y_tau_h{h}"]                                      # R1 maturity-adjusted
-  basis_asym: [basis_y_pos, basis_y_neg]                              # R2 contango / backwardation
-  basis_tau_asym: ["basis_y_tau_pos_h{h}", "basis_y_tau_neg_h{h}"]
-  econ: [r1, rv20, basis_y, "basis_y_tau_h{h}", dte]                  # sequence inputs (all horizons)
 
 candidates:
   # --- benchmarks ------------------------------------------------------------
@@ -84,13 +80,5 @@ candidates:
   ridge_basis_roll8:  {model: ridge, groups: [basis], params: {train_years: 8}}   # PRIMARY
   ridge_curveonly:    {model: ridge, groups: [curve]}                      # validation evidence; EIA ends 2024-04
   ridge_basis_curve:  {model: ridge, groups: [basis, curve]}               # validation evidence only
-  # --- Phase B (pre-registered in EXPERIMENTS.md before any run) ---------------
-  ridge_basis_tau:      {model: ridge, groups: [basis_tau], params: {train_years: 8}}
-  ridge_basis_asym:     {model: ridge, groups: [basis_asym], params: {train_years: 8}}
-  ridge_basis_tau_asym: {model: ridge, groups: [basis_tau_asym], params: {train_years: 8}}
-  lstm_price:      {model: lstm, groups: [price], seeds: [0, 1, 2, 3, 4]}                # team LSTM benchmark
-  lstm_econ:       {model: lstm, groups: [econ], seeds: [0, 1, 2, 3, 4]}
-  hybrid_residual: {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: residual, cell: lstm, anchor: ridge_basis_roll8}}
-  hybrid_gate:     {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: gate, cell: lstm, anchor: ridge_basis_roll8}}
-  # --- Phase B round 4 (declared after rounds 1-2: post-hoc) ---
-  combo_ridge_lstm: {model: combo, members: [ridge_basis_roll8, lstm_econ]}   # equal weights, nothing fitted
+  # --- Phase B benchmark (all Phase B candidates were rejected: EXPERIMENTS.md, commit 17b10b8) ---
+  lstm_price:      {model: lstm, groups: [price], seeds: [0, 1, 2, 3, 4]}    # team LSTM (the course model)

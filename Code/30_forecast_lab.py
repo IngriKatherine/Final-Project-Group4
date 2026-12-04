@@ -13,7 +13,7 @@ Periods: val = 2012-2022 (selection; rolling annual refits); final = 2023-2026 (
 early = 2004-2011 and pre = 1990-1999 (held out; run once for a pre-registered family).
 Predictions: results/lab/predictions/{period}/{candidate}.csv.gz
 Checkpoints: results/lab/checkpoints/{period}/{candidate}/{year}_s{seed}.pt (--save-models)
-Tables:      results/lab/tables/{period}_scores.csv, {period}_by_year.csv, {period}_vs_reference.csv
+Tables:      results/lab/tables/{period}_scores.csv, {period}_by_year.csv, val_vs_reference.csv
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import pandas as pd
 
 from oilfc.lab.data import build_store, fetch_raw, load_store
 from oilfc.cra_metrics import holm
-from oilfc.lab.evaluate import decide_vs_reference, score, seed_average, yearly
+from oilfc.lab.evaluate import decide_vs_reference, score, yearly
 from oilfc.lab.protocol import run_candidate
 from oilfc.utils import CODE_DIR, load_config, path
 
@@ -59,22 +59,6 @@ def preregister(cfg, period):
     f.write_text("\n".join(lines) + "\n")
 
 
-def combine(cfg, period, name, cand):
-    """Equal-weight average of the members' log-return forecasts; nothing is fitted. The seeds of a
-    multi-seed (neural) member are kept, so the per-seed robustness check applies to the combination."""
-    keys = ["year", "h", "origin", "target_date", "base_price", "true_price"]
-    out = None
-    for m in cand["members"]:
-        d = pd.read_csv(pred_file(cfg, period, m))
-        d = d[keys + ["seed", "pred"]] if d.seed.nunique() > 1 else seed_average(d)[keys + ["pred"]]
-        out = d if out is None else out.merge(d, on=keys, suffixes=("", "_m"))
-        if "pred_m" in out:
-            out["pred"] = out["pred"] + out.pop("pred_m")
-    out["pred"] /= len(cand["members"])
-    out["seed"] = out["seed"] if "seed" in out else 0
-    return out.assign(candidate=name)[["candidate", "seed"] + keys + ["pred"]]
-
-
 def cmd_run(cfg, args):
     store = load_store(cfg)
     if args.period != "val":
@@ -90,8 +74,7 @@ def cmd_run(cfg, args):
             continue
         t = time.time()
         ckpt = path(cfg, "results_dir", "checkpoints", args.period, name) if args.save_models else None
-        preds = combine(cfg, args.period, name, cand) if cand["model"] == "combo" else \
-            run_candidate(cfg, store, name, cand, years, period=args.period, save_dir=ckpt)
+        preds = run_candidate(cfg, store, name, cand, years, period=args.period, save_dir=ckpt)
         preds.to_csv(f, index=False)
         print(f"{name}: {len(preds)} forecasts in {time.time() - t:.0f}s -> {f.name}", flush=True)
 
@@ -120,14 +103,16 @@ def cmd_report(cfg, args):
     tdir.mkdir(parents=True, exist_ok=True)
     s.to_csv(tdir / f"{args.period}_scores.csv", index=False)
     y.to_csv(tdir / f"{args.period}_by_year.csv", index=False)
-    vs.to_csv(tdir / f"{args.period}_vs_reference.csv", index=False)
+    if args.period == "val":                       # the selection rule applies to validation only
+        vs.to_csv(tdir / "val_vs_reference.csv", index=False)
     cols = (["period"] if "period" in s else []) + ["candidate", "h", "n", "RMSE", "RMSE_RW", "rel_impr", "seed_rel_min", "seed_rel_max", "R2_OS", "DirAcc",
             "years_better", "years", "CW_p", "CW_p_holm", "DM_p", "delta_ref", "years_better_ref", "DM_ref_p", "decision"] + (["CW_p_holm_family"] if "CW_p_holm_family" in s else [])
     with pd.option_context("display.width", 250, "display.max_rows", 500):
         print(s[cols].round(4).to_string(index=False))
     print(f"\n{len(s)} candidate x horizon tests in the Holm family")
-    print(f"\nVersus the reference {ref} (delta in percentage points; rule in EXPERIMENTS.md, Phase B):")
-    print(vs.round(3).to_string(index=False))
+    if args.period == "val":
+        print(f"\nVersus the reference {ref} (delta in percentage points; rule in EXPERIMENTS.md, Phase B):")
+        print(vs.round(3).to_string(index=False))
 
 
 def main():
