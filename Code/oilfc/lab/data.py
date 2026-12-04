@@ -141,6 +141,8 @@ def build_store(cfg: dict, raw: dict | None = None) -> pd.DataFrame:
     for src in ("basis_y", "basis_spot"):
         b = m[src]
         m[f"{src}_pos"], m[f"{src}_neg"] = b.clip(lower=0), b.clip(upper=0)
+        if src == "basis_spot":
+            m["basis_spot_ma5"] = b.rolling(5, min_periods=3).mean()    # twin of basis_y_ma5 (pre period)
         for h in cfg["protocol"]["horizons"]:
             w = np.where(d > 0, np.minimum(h, d) / np.maximum(d, 1), 0.0)  # share of convergence within h
             m[f"{src}_tau_h{h}"] = b * w

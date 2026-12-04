@@ -60,11 +60,19 @@ def preregister(cfg, period):
 
 
 def combine(cfg, period, name, cand):
-    """Equal-weight average of the members' (seed-averaged) log-return forecasts; nothing is fitted."""
+    """Equal-weight average of the members' log-return forecasts; nothing is fitted. The seeds of a
+    multi-seed (neural) member are kept, so the per-seed robustness check applies to the combination."""
     keys = ["year", "h", "origin", "target_date", "base_price", "true_price"]
-    parts = [seed_average(pd.read_csv(pred_file(cfg, period, m))).set_index(keys)["pred"] for m in cand["members"]]
-    avg = pd.concat(parts, axis=1, join="inner").mean(axis=1).rename("pred").reset_index()
-    return avg.assign(candidate=name, seed=0)[["candidate", "seed"] + keys + ["pred"]]
+    out = None
+    for m in cand["members"]:
+        d = pd.read_csv(pred_file(cfg, period, m))
+        d = d[keys + ["seed", "pred"]] if d.seed.nunique() > 1 else seed_average(d)[keys + ["pred"]]
+        out = d if out is None else out.merge(d, on=keys, suffixes=("", "_m"))
+        if "pred_m" in out:
+            out["pred"] = out["pred"] + out.pop("pred_m")
+    out["pred"] /= len(cand["members"])
+    out["seed"] = out["seed"] if "seed" in out else 0
+    return out.assign(candidate=name)[["candidate", "seed"] + keys + ["pred"]]
 
 
 def cmd_run(cfg, args):

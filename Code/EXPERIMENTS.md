@@ -161,6 +161,25 @@ rel = gain vs RW (%); delta = rel - rel of `ridge_basis_roll8` (pp); CW = Clark-
 log-return forecasts (no fitted weights). Motivation: their validation errors differ by horizon (LSTM better at 5
 days, ridge at 20). One candidate, nothing else is added after it.
 
+Round 4 result: delta +0.11 / +0.32 / +0.04 pp (mean +0.155), better than the reference in 7, 6, 7 of 11 years,
+DM p vs reference 0.52 / 0.27 / 0.94; but with LSTM seeds 3 and 4 the combination's mean delta is -0.12 and -0.27 pp,
+so the seed condition fails: **no gain** (the validation edge depends on the network's random seed).
+
+**Phase B outcome: no candidate accepted; `ridge_basis_roll8` stays the primary.**
+
+### R3: confirmation on 1990-1999 (investigated, then run once)
+
+Investigation before the run: FRED spot starts 1986-01-02 and the stored series is unrevised (8,594 overlap
+days identical; `fetch_raw` refuses to extend otherwise); EIA front-month futures start 1983 (2.9% of 1986-1999
+spot days lack one); the 1986-1999 basis has the same scale as later (SD 0.0125); no experiment (team, issue #10,
+GDELT, lab) used pre-2000 data. Yahoo CL=F starts 2000-08, so the period maps every `basis_y*` input to its EIA
+twin `basis_spot*` (corr 0.997 where both exist). Chronology is the same as everywhere: for year Y, targets up to
+the end of Y-2 train, Y-1 tunes, futures lagged one day; training starts 1986 (1990 has three years of history).
+
+Family (Holm over 12, the same as the earlier held-out family since nothing new was accepted): ridge_basis_roll8
+(primary), ridge_basis, ridge_basis_smooth, futures_forecast. Benchmarks, reported without claims: ar1,
+xgb_technical, gru_price (3 seeds), lstm_price, lstm_econ and combo_ridge_lstm (5 seeds; not selected).
+
 R4 (full futures curve after April 2024 from free data): Yahoo serves only live contracts (e.g. CLF27 from
 2023); every expired contract (CLK24 ... CLH26) returns "not found", so the curve cannot be rebuilt for
 2024-04 .. 2026 from free sources. Not pursued; the deployable model stays front-month only.
