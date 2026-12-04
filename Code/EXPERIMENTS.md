@@ -132,6 +132,35 @@ power), but no improvement is claimed from validation alone.
 Holm-adjusted p < 0.05 (CW vs RW; DM vs reference for "better than the reference"). 2004-2011 and 2023-2026 are
 reported once for accepted candidates, never used to choose.
 
+### Phase B results (validation 2012-2022; `results/lab/tables/val_scores.csv`, `val_vs_reference.csv`)
+
+rel = gain vs RW (%); delta = rel - rel of `ridge_basis_roll8` (pp); CW = Clark-West p vs RW; DM = p vs reference.
+
+| Round | Candidate | rel h1 / h5 / h20 | delta h1 / h5 / h20 | CW p h1 / h5 / h20 | DM p vs ref (h20) | Decision |
+|---|---|---|---|---|---|---|
+| ref | ridge_basis_roll8 | +0.15 / +0.59 / +1.38 | - | 0.013 / 0.001 / 0.002 | - | reference |
+| 1 | ridge_basis_tau | +0.03 / +0.15 / +1.31 | -0.12 / -0.44 / -0.07 | 0.011 / 0.005 / 0.002 | 0.22 | reject |
+| 1 | ridge_basis_asym | +0.18 / +0.42 / +0.96 | +0.04 / -0.18 / -0.42 | 0.018 / 0.001 / 0.002 | 0.10 | reject |
+| 1 | ridge_basis_tau_asym | -0.01 / +0.47 / +1.07 | -0.16 / -0.13 / -0.31 | 0.019 / 0.001 / 0.001 | 0.20 | reject |
+| 2 | hybrid_gate | +0.19 / +0.56 / +1.06 | +0.05 / -0.03 / -0.32 | 0.003 / 0.001 / 0.012 | 0.14 | reject (gate kept in 22 of 55 refits) |
+| 2 | lstm_econ | +0.09 / +0.75 / +0.83 | -0.06 / +0.16 / -0.55 | 0.021 / 0.002 / 0.033 | 0.55 | reject (seeds -1.0 to +0.6% at h20) |
+| 2 | hybrid_residual | +0.15 / +0.52 / -0.17 | 0.00 / -0.08 / -1.55 | 0.010 / 0.002 / 0.051 | 0.23 | reject (residual kept in 39 of 55) |
+| 2 | gru_price (5 seeds) | 0.00 / -0.05 / -1.39 | | 0.25 / 0.19 / 0.66 | 0.065 | benchmark |
+| 2 | lstm_price | -0.05 / -0.42 / -1.65 | | 0.50 / 0.69 / 0.93 | 0.013 | benchmark |
+
+* R1: scaling the basis by the share of convergence left before expiry loses signal at 1 and 5 days: the
+  EIA spot does not follow the theory-of-storage convergence path to the front contract.
+* R2: separate contango and backwardation slopes add estimation noise.
+* Deep learning: the basis turns the LSTM from worse than the RW (-1.65% at 20 days) to better at every horizon
+  (+0.83%), but neither a plain LSTM with economic inputs nor a hybrid improves on the one-feature ridge.
+  The hybrids mostly learned to stay at (or fell back to) the ridge anchor.
+* Round 3 was conditional on a hybrid in the no-gain band; both were rejected, so it was not run.
+
+**Round 4 (declared 2026-12-04 after seeing Rounds 1-2, i.e. post-hoc; same decision rule; no claim without the
+1990-1999 confirmation):** `combo_ridge_lstm`, the equal-weight average of the `ridge_basis_roll8` and `lstm_econ`
+log-return forecasts (no fitted weights). Motivation: their validation errors differ by horizon (LSTM better at 5
+days, ridge at 20). One candidate, nothing else is added after it.
+
 R4 (full futures curve after April 2024 from free data): Yahoo serves only live contracts (e.g. CLF27 from
 2023); every expired contract (CLK24 ... CLH26) returns "not found", so the curve cannot be rebuilt for
 2024-04 .. 2026 from free sources. Not pursued; the deployable model stays front-month only.

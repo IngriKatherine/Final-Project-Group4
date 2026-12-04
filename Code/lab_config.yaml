@@ -90,5 +90,7 @@ candidates:
   ridge_basis_tau_asym: {model: ridge, groups: [basis_tau_asym], params: {train_years: 8}}
   lstm_price:      {model: lstm, groups: [price], seeds: [0, 1, 2, 3, 4]}                # team LSTM benchmark
   lstm_econ:       {model: lstm, groups: [econ], seeds: [0, 1, 2, 3, 4]}
-  hybrid_residual: {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: residual, cell: lstm, anchor: ANCHOR}}
-  hybrid_gate:     {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: gate, cell: lstm, anchor: ANCHOR}}
+  hybrid_residual: {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: residual, cell: lstm, anchor: ridge_basis_roll8}}
+  hybrid_gate:     {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: gate, cell: lstm, anchor: ridge_basis_roll8}}
+  # --- Phase B round 4 (declared after rounds 1-2: post-hoc) ---
+  combo_ridge_lstm: {model: combo, members: [ridge_basis_roll8, lstm_econ]}   # equal weights, nothing fitted

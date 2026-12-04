@@ -24,7 +24,7 @@ import pandas as pd
 
 from oilfc.lab.data import build_store, fetch_raw, load_store
 from oilfc.cra_metrics import holm
-from oilfc.lab.evaluate import decide_vs_reference, score, yearly
+from oilfc.lab.evaluate import decide_vs_reference, score, seed_average, yearly
 from oilfc.lab.protocol import run_candidate
 from oilfc.utils import CODE_DIR, load_config, path
 
@@ -59,6 +59,14 @@ def preregister(cfg, period):
     f.write_text("\n".join(lines) + "\n")
 
 
+def combine(cfg, period, name, cand):
+    """Equal-weight average of the members' (seed-averaged) log-return forecasts; nothing is fitted."""
+    keys = ["year", "h", "origin", "target_date", "base_price", "true_price"]
+    parts = [seed_average(pd.read_csv(pred_file(cfg, period, m))).set_index(keys)["pred"] for m in cand["members"]]
+    avg = pd.concat(parts, axis=1, join="inner").mean(axis=1).rename("pred").reset_index()
+    return avg.assign(candidate=name, seed=0)[["candidate", "seed"] + keys + ["pred"]]
+
+
 def cmd_run(cfg, args):
     store = load_store(cfg)
     if args.period != "val":
@@ -74,7 +82,8 @@ def cmd_run(cfg, args):
             continue
         t = time.time()
         ckpt = path(cfg, "results_dir", "checkpoints", args.period, name) if args.save_models else None
-        preds = run_candidate(cfg, store, name, cand, years, period=args.period, save_dir=ckpt)
+        preds = combine(cfg, args.period, name, cand) if cand["model"] == "combo" else \
+            run_candidate(cfg, store, name, cand, years, period=args.period, save_dir=ckpt)
         preds.to_csv(f, index=False)
         print(f"{name}: {len(preds)} forecasts in {time.time() - t:.0f}s -> {f.name}", flush=True)
 
