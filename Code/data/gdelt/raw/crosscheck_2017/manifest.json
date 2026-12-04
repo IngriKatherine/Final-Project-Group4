@@ -1,0 +1,17 @@
+{
+  "query": "\"crude oil\" sourcelang:english",
+  "files": {
+    "timelinevolraw_2017.csv": {
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=%22crude%20oil%22%20sourcelang%3Aenglish&mode=timelinevolraw&format=csv&timelinesmooth=0&startdatetime=20170101000000&enddatetime=20171231235959",
+      "fetched_at_utc": "2026-12-04T05:33:06+00:00",
+      "sha256": "c2e9d48231cb0fb9707d4459a5229bdcfb03030a722497eb4e358a03a16cc2a8",
+      "rows": 726
+    },
+    "timelinetone_2017.csv": {
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=%22crude%20oil%22%20sourcelang%3Aenglish&mode=timelinetone&format=csv&timelinesmooth=0&startdatetime=20170101000000&enddatetime=20171231235959",
+      "fetched_at_utc": "2026-12-04T05:46:18+00:00",
+      "sha256": "21a4a4821030a10b329c51b2c9e7b0a61c988fdc1293e3120648a4d16055a903",
+      "rows": 363
+    }
+  }
+}

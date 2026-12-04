@@ -1,0 +1,83 @@
+# =============================================================================
+# GDELT-enhanced GRU: price-only GRU vs price + GDELT news GRU.
+# Read by 25_gdelt_fetch.py, 26_gdelt_gru.py and oilfc/gdelt.py.
+# Market data and the April-2020 handling are reused from issue #10 (data/cra/).
+# The model and training blocks copy config.yaml so the GRU is the team's GRU.
+# =============================================================================
+
+seed: 42
+
+paths:
+  gdelt_raw_dir: data/gdelt/raw
+  processed_dir: data/gdelt/processed
+  results_dir: results/gdelt
+  market_levels: data/cra/processed/levels.csv   # WTI trading calendar + `interp` flag (15_cra_fetch_data.py)
+
+# -----------------------------------------------------------------------------
+# GDELT DOC 2.0 API (25_gdelt_fetch.py). One query, fixed before looking at results.
+# -----------------------------------------------------------------------------
+gdelt:
+  query: '"crude oil" sourcelang:english'
+  first_year: 2017            # the API rejects earlier start dates
+  pause_seconds: 60           # API limit: one request per 5 s (throttles much more in practice)
+  backoff_seconds: 300
+  retries: 12
+  # A day counts as missing when GDELT monitored < 30% of its trailing 60-day median of
+  # articles (feed outage), or when the day is absent from the API response.
+  degraded_fraction: 0.30
+  degraded_window: 60
+  # Missing news after the last valid day: carry the last value for up to this many
+  # trading rows, then use the training mean (scaled 0 = "no information").
+  carry_rows: 2
+  tone_mean_rows: 5
+
+# -----------------------------------------------------------------------------
+# Experiment design (26_gdelt_gru.py)
+# -----------------------------------------------------------------------------
+framing:
+  lookback: 30                # config.yaml
+  horizons: [1, 5, 20]
+
+split:                        # by TARGET date
+  first_origin: "2017-01-03"  # first trading day with GDELT news (lagged one day)
+  train_end: "2021-12-31"
+  val_end: "2022-12-31"
+  test_end: "2025-12-31"      # primary test 2023-2025
+  # 2026 (to the end of the market data) is reported separately: GDELT outages
+  # cluster there and 2026 results were already seen in issue #10 / #20.
+
+interp_exclusion_rows: 31     # origins whose 30-day window or target touches an interpolated WTI price
+seeds: [0, 1, 2]
+
+configs:
+  price_only: [r_wti]
+  price_news: [r_wti, news_share, d_news_share, tone, tone_mean5]
+
+model:                        # config.yaml
+  type: gru
+  hidden_size: 64
+  num_layers: 2
+  dropout: 0.2
+  bidirectional: false
+
+training:                     # config.yaml
+  batch_size: 64
+  max_epochs: 200
+  learning_rate: 0.001
+  weight_decay: 0.0
+  patience: 20
+  grad_clip: 1.0
+  loss: mse
+
+# -----------------------------------------------------------------------------
+# Benchmarks (oilfc/gdelt_bench.py). Same samples, horizons and metrics as the GRUs.
+#   random_walk     forecast = last price
+#   arima           03_baselines.py rolling ARIMA, config.yaml settings
+#   gru_price_only  GRU, configs.price_only
+#   gru_price_news  GRU, configs.price_news (the proposed model)
+#   ridge_news      Ridge on the flattened price_news window (alpha from 3 values on 2022)
+#   xgb_news        XGBoost on the flattened price_news window (fixed settings, early stopping on 2022)
+# -----------------------------------------------------------------------------
+arima:
+  order: [1, 1, 1]            # config.yaml baselines.arima_order
+  refit_every: 20             # config.yaml baselines.refit_every

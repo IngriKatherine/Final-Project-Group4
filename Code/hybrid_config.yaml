@@ -1,0 +1,37 @@
+# EXPLORATORY: adaptive forecast combination with an oil-fundamentals model (27_hybrid_combination.py)
+# Every choice below was fixed BEFORE any combination was computed. The 2023-2025 test period and
+# the 2026 holdout were both examined in earlier experiments (README_gdelt.md), so results are
+# pseudo-out-of-sample, not a clean test. See README_hybrid.md.
+
+paths:
+  raw_dir: data/hybrid/raw                       # EIA inventories + NY Harbor gasoline (kept permanently)
+  results_dir: results/hybrid
+  market_levels: data/cra/processed/levels.csv   # same WTI calendar and prices as every GDELT model
+  members_dir: results/gdelt_attention/predictions   # existing predictions, reused unchanged
+
+# identical to gdelt_config.yaml, so the fundamentals model uses exactly the same samples
+framing:
+  lookback: 30
+  horizons: [1, 5, 20]
+split:
+  first_origin: "2017-01-03"
+  train_end: "2021-12-31"
+  val_end: "2022-12-31"
+  test_end: "2025-12-31"
+interp_exclusion_rows: 31
+
+fundamentals:
+  features: [r_wti, brent_wti, crack_ho, crack_gas, inv_chg4, inv_gap, log_ovx]
+  market_lag_rows: 1          # every non-WTI daily series uses its value from the previous trading day
+  inventory_usable_after_days: 6   # week ending Friday W is used from W+6 (Thursday), then the 1-row lag
+  inventory_season_years: 5   # inv_gap: log stocks minus the same-week mean of the previous 5 years
+  staleness_rows: 10          # a series older than this many trading rows is missing (-> training mean)
+
+combination:
+  # existing models, all kept (dropping the ones that failed in 2023-2025 would select on test results)
+  members: [arima, gru_price_only, gru_price_news, ridge_news, xgb_news, ridge_fund]
+  method: cls_rw              # PRIMARY: w >= 0, sum(w) <= 1, remaining weight on the random walk
+  comparator: inverse_mse     # Bates-Granger / Baumeister-Kilian weights, random walk in the pool
+  window: 250                 # most recent realised forecasts (targets dated <= origin)
+  min_obs: 100
+  loss: log_return            # weights fitted on h-step log returns
