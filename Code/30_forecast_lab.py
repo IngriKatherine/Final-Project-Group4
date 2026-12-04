@@ -6,7 +6,6 @@ changes between experiments. Protocol: oilfc/lab/protocol.py. Scoring: oilfc/lab
 Decisions and results are recorded in EXPERIMENTS.md, methodology in README_research.md.
 
   python 30_forecast_lab.py data [--refresh]          # download raw data, build the feature store
-  python 30_forecast_lab.py news [--source twip fnspid]  # fetch news (if missing) and score it (GPU)
   python 30_forecast_lab.py run  CAND [CAND ...] [--period val|final|early|pre] [--seeds 0 1 2] [--force] [--save-models]
   python 30_forecast_lab.py report [--period val|final|early|pre]
 
@@ -29,8 +28,8 @@ from oilfc.lab.evaluate import decide_vs_reference, score, yearly
 from oilfc.lab.protocol import run_candidate
 from oilfc.utils import CODE_DIR, load_config, path
 
-YEARS = {"val": "val_years", "val_fn": "val_fn_years", "final": "final_years", "early": "early_years", "pre": "pre_years"}
-SELECTION = ("val", "val_fn")                   # periods where the decision rule applies
+YEARS = {"val": "val_years", "final": "final_years", "early": "early_years", "pre": "pre_years"}
+SELECTION = ("val",)                           # periods where the decision rule applies
 
 
 def pred_file(cfg, period, name):
@@ -45,21 +44,6 @@ def cmd_data(cfg, args):
     store = build_store(cfg)
     store.to_csv(path(cfg, "processed_dir", "features.csv"))
     print(f"feature store {store.shape}, {store.index.min().date()} .. {store.index.max().date()}, {time.time() - t:.0f}s")
-
-
-def cmd_news(cfg, args):
-    from oilfc.lab import news as nw
-    from oilfc.lab.data import NEWS_DOCS
-
-    n = cfg["news"]
-    for src in args.source:
-        raw = path(cfg, "raw_dir", n[f"{src}_raw"])
-        if not raw.exists():
-            nw.fetch_twip(raw) if src == "twip" else nw.fetch_fnspid(n["fnspid_url"], raw)
-        t = time.time()
-        docs = (nw.score_twip if src == "twip" else nw.score_fnspid)(raw, n)
-        docs.to_csv(path(cfg, "processed_dir", NEWS_DOCS[src]), index=False, float_format="%.6g")
-        print(f"{src}: {len(docs):,} documents scored in {time.time() - t:.0f}s")
 
 
 def preregister(cfg, period):
@@ -113,7 +97,7 @@ def cmd_report(cfg, args):
     ref = cfg["final"]["primary"]
     s, y = score(preds, interp, ref), yearly(preds, interp)
     vs = versus(preds, interp, ref)
-    if args.period in SELECTION:                   # also vs each candidate's no-news parent, and vs the team LSTM
+    if args.period in SELECTION:                   # also vs each candidate's parent, and vs the team LSTM
         rows = []
         for c, cand in cfg["candidates"].items():
             par = cand.get("parent")
@@ -150,7 +134,7 @@ def cmd_report(cfg, args):
         print(s[cols].round(4).to_string(index=False))
     print(f"\n{len(s)} candidate x horizon tests in the Holm family")
     if args.period in SELECTION:
-        print(f"\nVersus the reference {ref} and each no-news parent (pp; rule in EXPERIMENTS.md):")
+        print(f"\nVersus the reference {ref} and each parent (pp; rule in EXPERIMENTS.md):")
         print(vs.round(3).to_string(index=False))
 
 
@@ -159,8 +143,6 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("data")
     d.add_argument("--refresh", action="store_true")
-    nwp = sub.add_parser("news")
-    nwp.add_argument("--source", nargs="+", choices=["twip", "fnspid"], default=["twip", "fnspid"])
     r = sub.add_parser("run")
     r.add_argument("candidates", nargs="+")
     r.add_argument("--period", choices=list(YEARS), default="val")
@@ -171,7 +153,7 @@ def main():
     p.add_argument("--period", choices=list(YEARS), default="val")
     args = ap.parse_args()
     cfg = load_config(CODE_DIR / "lab_config.yaml")
-    {"data": cmd_data, "news": cmd_news, "run": cmd_run, "report": cmd_report}[args.cmd](cfg, args)
+    {"data": cmd_data, "run": cmd_run, "report": cmd_report}[args.cmd](cfg, args)
 
 
 if __name__ == "__main__":

@@ -32,6 +32,11 @@ Branch `aditi-shukla`. Every candidate, including the failures, is listed in
   no neural design (LSTM with economic inputs, ridge + LSTM residual, LSTM trust gate, ridge/LSTM
   combination) improves on the one-feature ridge. Better economic specifications (maturity-adjusted or
   asymmetric basis) did not either.
+* **Oil news does not help (Phase C, section 6b).** Two news sources (EIA *This Week in Petroleum*
+  2002-2023; 54,512 FNSPID oil headlines 2007-2020) and three representations (economic events
+  classified by NLI with theory signs, FinBERT, news volume) in LSTM, GRU, gated hybrid and ridge
+  models: no candidate passes, and adding news makes the networks worse than the same network without
+  news (by 0.4 to 5.4 pp on average).
 * **Removing the drift matters.** Models that estimate a mean return inherit the 2000-2010 oil
   boom and lose to the RW. Fixing the drift at zero, as the RW does, improved every model tested.
 
@@ -235,6 +240,49 @@ at 2 or more horizons, and every neural seed at least as good on average; reject
 * The futures curve after April 2024 (to deploy the curve model) is not available from free sources:
   Yahoo serves live contracts only.
 
+## 6b. Phase C: oil news and NLP (validation only; protocol fixed before any run)
+
+**Sources.** EIA *This Week in Petroleum* (weekly analysis, 1,146 issues 2002-2023, public domain) on
+validation 2012-2022; FNSPID financial headlines filtered to oil (54,512, 2007 to mid-2020, CC BY-NC 4.0)
+on 2012-2019, with every comparator rerun on that window. GDELT and the SF Fed index had already failed
+and were not repeated; Hugging Face oil-news sets start in 2019 or later.
+
+**Representations.** FinBERT turned out not to be oil-directional ("Oil prices surge as OPEC agrees deep
+output cuts" scores negative), and zero-shot "will oil rise or fall" only restates moves already in the
+headline. The main representation is therefore **economic events** (supply disruption, supply increase,
+demand strength and weakness, inventory draw and build, OPEC cut and increase) classified by a zero-shot
+NLI model with the sign economic theory gives each event, frozen after a check on hand-labelled headlines
+(recall 23/24). FinBERT and news volume are the comparisons.
+
+**Alignment.** A document dated d reaches only trading rows after d (TWIP from the day after its Wednesday
+release); tests inject a fake document and check that no earlier row changes.
+
+| (gain vs RW, %) | TWIP 2012-2022, h1 / h5 / h20 | FNSPID 2012-2019, h1 / h5 / h20 |
+|---|---|---|
+| ridge_basis_roll8 (reference) | +0.15 / +0.59 / +1.38 | +0.29 / +0.83 / +1.17 |
+| original LSTM (returns) | -0.05 / -0.42 / -1.65 | -0.14 / -1.09 / -2.27 |
+| economic LSTM (returns + basis) | -0.05 / -0.08 / +0.19 | -0.12 / -1.81 / +0.01 |
+| LSTM + basis + events | -0.16 / -0.99 / -1.97 | -0.34 / -3.35 / -3.80 |
+| LSTM + basis + FinBERT | -0.53 / -2.07 / -1.10 | -0.60 / -3.65 / +1.01 |
+| LSTM + basis + volume | -1.33 / -5.11 / -6.09 | -0.69 / -2.82 / -2.00 |
+| LSTM + basis + all news | -0.12 / -1.22 / -3.40 | -0.79 / -4.12 / -7.88 |
+| GRU + basis + all news | -0.13 / -0.90 / -3.98 | -0.63 / -5.43 / -8.37 |
+| ridge trust gate (LSTM) with news | +0.13 / +0.68 / +1.49 (no gain) | +0.26 / +0.78 / +1.12 |
+| ridge basis + event balances | +0.14 / +0.20 / +0.69 | +0.39 / +0.07 / +0.61 |
+
+* Every news model is rejected against the ridge and against its no-news parent. The full-news LSTM and
+  GRU are worse than their parents at 20 days (raw DM p 0.014 and 0.002 on TWIP; 0.036 and 0.001 on FNSPID).
+* Ablation: volume hurts most, FinBERT next, economic events least; all three are negative, and their
+  combination is not better than the best single group.
+* The only consistent improvement for the LSTM comes from the futures basis, not from news.
+
+**API keys for further daily sources** (not needed for the results above):
+* The Guardian Open Platform: register at <https://open-platform.theguardian.com/access/> (developer key,
+  free, non-commercial; up to 500 calls a day). Set `GUARDIAN_API_KEY`.
+* The New York Times: create an account at <https://developer.nytimes.com/accounts/create>, add an app
+  under *My Apps* with the **Archive API** enabled, and copy its key. Set `NYT_API_KEY`.
+Keys belong in environment variables, never in the repository.
+
 ## 7. Limitations
 
 * 2023-2026 was examined before. 2004-2011 was added after the final run, though its family was
@@ -262,6 +310,7 @@ at 2 or more horizons, and every neural seed at least as good on average; reject
 3. **For the deep learning part, show what the basis does for the LSTM**: it turns a network that
    loses to the RW into one that beats it at every horizon, but the best neural designs (economic
    inputs, residual correction, trust gate) still match rather than beat a one-feature linear model.
+   Oil news (events, FinBERT, volume) made the networks worse; report it as a tested, negative result.
 4. **Do not report** gains from decompositions, news or deep architectures. They disappear under
    leakage-free, rolling-origin evaluation.
 5. **Possible extensions** (not justified within this budget):
@@ -273,6 +322,7 @@ at 2 or more horizons, and every neural seed at least as good on average; reject
 | Series | Source | Used in |
 |---|---|---|
 | WTI spot | FRED `DCOILWTICO` (EIA), from 1986 | target, all models |
+| Oil news | EIA *This Week in Petroleum* text (`data/lab/raw/twip_text.jsonl.gz`); FNSPID headlines (Dong et al. 2024, CC BY-NC 4.0; rebuilt by commit `0ec5529`) | Phase C (rejected) |
 | WTI front-month futures | Yahoo `CL=F` | retained model |
 | WTI futures contracts 1, 2, 4 | EIA `RCLC1d`, `RCLC2d`, `RCLC4d` (1983 to 2024-04-05) | curve models; contract 1 is the basis for 1990-1999 |
 | Brent, NY Harbor heating oil and gasoline, 10-year yield, 3-month bill, CAD and NOK per USD, Kilian real activity | FRED `DCOILBRENTEU`, `DHOILNYH`, `DGASNYH`, `DGS10`, `DTB3`, `DEXCAUS`, `DEXNOUS`, `IGREA` | search (rejected) |
@@ -296,6 +346,9 @@ Raw files are in `data/lab/raw/` with SHA-256 checksums in `manifest.json`.
 * Nie, Y. et al. (2023). A time series is worth 64 words (PatchTST). ICLR. Challu, C. et al. (2023). N-HiTS. AAAI.
 * Bai, S., Kolter, J. & Koltun, V. (2018). An empirical evaluation of generic convolutional and recurrent networks (TCN). arXiv:1803.01271.
 * Kim, T. et al. (2022). Reversible instance normalization (RevIN). ICLR. Du, Y. et al. (2021). AdaRNN. CIKM.
+* Araci, D. (2019). FinBERT: financial sentiment analysis with pre-trained language models. arXiv:1908.10063.
+* Laurer, M. et al. (2023). Less annotating, more classifying (zero-shot NLI with DeBERTa-v3). *Political Analysis*.
+* Dong, Z. et al. (2024). FNSPID: a comprehensive financial news dataset in time series. KDD.
 * Dragomiretskiy, K. & Zosso, D. (2014). Variational mode decomposition. *IEEE TSP* 62(3). Huang, N. et al. (1998). EMD. *Proc. R. Soc. A* 454.
 * Renaud, O., Starck, J.-L. & Murtagh, F. (2005). Wavelet-based combined signal filtering and prediction. *IEEE TSMC-B* 35(6).
 * Lim, B. et al. (2021). Temporal Fusion Transformers. *IJF* 37(4).

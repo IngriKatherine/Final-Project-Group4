@@ -7,12 +7,10 @@ Timing (row t = information known at WTI settlement, 14:30 ET, on trading day t)
   settlement of day t-1. Yahoo's CL=F close matches EIA's contract-1 settlement (basis correlation
   0.997 over 2000-2024), and continues after EIA stopped publishing futures in April 2024.
 * A value older than `staleness_rows` trading rows is treated as missing (contracts 2-4 after 2024-04).
-* News (Phase C) is aligned by publication time in oilfc/lab/news.py: a document dated d first reaches the
-  first trading row dated after d.
 * Before Yahoo's CL=F starts (2000-08), only the EIA basis (`basis_spot`) exists; the 1990-1999 period
   maps `basis_y*` features to their `basis_spot*` twins (lab_config.yaml, protocol.periods).
 Features of rejected candidates (market factors, inventories, IGREA, news sentiment, wavelet, VMD,
-EMD; Phase B maturity-adjusted and asymmetric basis) were removed after testing; they are in Git
+EMD; Phase B maturity-adjusted and asymmetric basis; Phase C news) were removed after testing; they are in Git
 history (EXPERIMENTS.md gives the commits).
 """
 from __future__ import annotations
@@ -26,7 +24,6 @@ import requests
 
 from ..cra_data import asof_on_calendar
 from ..utils import import_script, path
-from .news import headlines_daily, twip_daily
 
 EIA_XLS = "https://www.eia.gov/dnav/pet/hist_xls/{sid}.xls"
 
@@ -91,17 +88,11 @@ def _eia(cfg, sid) -> pd.Series:
     return s.dropna().sort_index()
 
 
-NEWS_DOCS = {"twip": "news_twip.csv.gz", "fnspid": "news_fnspid.csv.gz"}   # scored documents (processed_dir)
-
-
 def load_raw(cfg: dict) -> dict:
     raw = path(cfg, "raw_dir")
-    news = {k: pd.read_csv(path(cfg, "processed_dir", f)) for k, f in NEWS_DOCS.items()
-            if path(cfg, "processed_dir", f).exists()}
     return {"fred": pd.read_csv(raw / "fred.csv", index_col=0, parse_dates=True),
             "yahoo": pd.read_csv(raw / "yahoo.csv", index_col=0, parse_dates=True),
-            "eia": {name: _eia(cfg, sid) for name, sid in cfg["data"]["eia"].items()},
-            "news": news}
+            "eia": {name: _eia(cfg, sid) for name, sid in cfg["data"]["eia"].items()}}
 
 
 # -----------------------------------------------------------------------------
@@ -142,14 +133,7 @@ def build_store(cfg: dict, raw: dict | None = None) -> pd.DataFrame:
     m["basis_y"] = np.log(on_cal(y.where(y > 0))) - lp                    # front futures vs spot
     m["basis_y_ma5"] = m["basis_y"].rolling(5, min_periods=3).mean()     # damps roll-date noise
     m["basis_spot_ma5"] = m["basis_spot"].rolling(5, min_periods=3).mean()   # EIA twin (1990-1999 period)
-    f = f.join(m.shift(tm["market_lag_rows"]))
-    # --- news (Phase C): aligned by publication time in oilfc/lab/news.py, no extra lag needed ---
-    news = raw.get("news", {})
-    if "twip" in news:
-        f = f.join(twip_daily(news["twip"], cal, tm["staleness_rows"]))
-    if "fnspid" in news:
-        f = f.join(headlines_daily(news["fnspid"], cal, cfg["news"]["window"], "fn", cfg["news"]["fnspid_start"]))
-    return f
+    return f.join(m.shift(tm["market_lag_rows"]))
 
 
 def load_store(cfg: dict) -> pd.DataFrame:

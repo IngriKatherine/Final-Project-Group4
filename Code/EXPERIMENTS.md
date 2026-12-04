@@ -6,7 +6,8 @@ reported selectively. Methodology and conclusions: [`README_research.md`](README
 * Pipeline: `30_forecast_lab.py` + `lab_config.yaml` + `oilfc/lab/`. Full search code (all
   rejected implementations): commit `85444fc`. Earlier experiments (GDELT, combination): commit `cd1f1f0`.
   Phase B (maturity/asymmetric basis, LSTM with economic inputs, anchored hybrids, combination): commit
-  `17b10b8`, scores in `results/lab/tables/phaseB_scores.csv`.
+  `17b10b8`, scores in `results/lab/tables/phaseB_scores.csv`. Phase C (oil news, NLP): commit `0ec5529`,
+  `results/lab/tables/phaseC_scores.csv` and `phaseC_decisions.csv`.
 * Metric: rel = 1 - RMSE / RMSE_RW on prices, by horizon (1, 5, 20 trading days). Decision on
   **validation 2012-2022 only** (11 rolling annual refits): < 0 reject, 0-1% insufficient, 1-3%
   investigate if better than the RW in most years, 3-5% retain, > 5% strong.
@@ -211,7 +212,7 @@ R4 (full futures curve after April 2024 from free data): Yahoo serves only live 
 2023); every expired contract (CLK24 ... CLH26) returns "not found", so the curve cannot be rebuilt for
 2024-04 .. 2026 from free sources. Not pursued; the deployable model stays front-month only.
 
-## Phase C: oil news and NLP (feasibility, 2026-12-04; no experiment run yet)
+## Phase C: oil news and NLP (feasibility and protocol 2026-12-04; results below)
 
 Goal: test whether oil-specific news sentiment or events, together with the basis and prices, improve a
 multivariate LSTM/GRU. GDELT (attention, tone) and the SF Fed index were tested or blocked before and are not
@@ -291,6 +292,66 @@ from the parent comparisons. Gains vs `lstm_price` are reported for every candid
 **Afterwards.** No untouched period has news coverage (TWIP starts 2002; 2004-2011 and 2023-2026 are examined;
 FNSPID ends 2020). An adopted model is run once on 2023-2025 (TWIP) and reported as examined, never used to choose.
 Checkpoints are saved for adopted neural models.
+
+### Phase C results (no model adopted; `results/lab/tables/phaseC_scores.csv`, `phaseC_decisions.csv`; code and predictions in commit `0ec5529`)
+
+rel = gain vs RW (%), 5 seeds averaged. vs ref / vs parent = mean gain over the 3 horizons (pp) and the decision.
+
+**TWIP, validation 2012-2022**
+
+| Candidate | rel h1 / h5 / h20 | vs ridge_basis_roll8 | vs no-news parent | DM p vs parent h1 / h5 / h20 |
+|---|---|---|---|---|
+| ridge_basis_roll8 (reference) | +0.15 / +0.59 / +1.38 | | | |
+| hybrid_twip_gate | +0.13 / +0.68 / +1.49 | +0.06, no gain | +0.03, no gain | 0.13 / 0.65 / 0.031 |
+| ridge_basis_twip | +0.14 / +0.20 / +0.69 | -0.36, reject | -0.36, reject | 0.98 / 0.11 / 0.15 |
+| lstm_twip_finbert | -0.53 / -2.07 / -1.10 | reject | -1.26, reject | 0.055 / 0.043 / 0.45 |
+| lstm_twip_event | -0.16 / -0.99 / -1.97 | reject | -1.06, reject | 0.58 / 0.27 / 0.18 |
+| lstm_twip_nobasis | -0.15 / -1.15 / -3.36 | reject | -0.85 vs lstm_price, reject | 0.28 / 0.023 / 0.077 |
+| lstm_twip_all | -0.12 / -1.22 / -3.40 | reject | -1.60, reject | 0.79 / 0.072 / 0.014 |
+| gru_twip_all | -0.13 / -0.90 / -3.98 | reject | -2.35, reject | 0.69 / 0.10 / 0.002 |
+| lstm_twip_volume | -1.33 / -5.11 / -6.09 | reject | -4.20, reject | <0.001 / 0.005 / 0.038 |
+| parents: lstm_basis / gru_basis / hybrid_basis_gate | -0.05 / -0.08 / +0.19; -0.22 / +0.24 / +2.04; +0.17 / +0.67 / +1.36 | reject; reject; no gain | lstm_basis vs lstm_price **+0.73, accept**; gru_basis vs gru_price +1.16, no gain (seeds) | |
+| benchmarks: lstm_price / gru_price | -0.05 / -0.42 / -1.65; 0.00 / -0.05 / -1.39 | reject | | |
+
+**FNSPID, 2012-2019 (every comparator rerun on this window)**
+
+| Candidate | rel h1 / h5 / h20 | vs ridge_basis_roll8 | vs no-news parent | DM p vs parent h1 / h5 / h20 |
+|---|---|---|---|---|
+| ridge_basis_roll8 (reference) | +0.29 / +0.83 / +1.17 | | | |
+| hybrid_fn_gate | +0.26 / +0.78 / +1.12 | -0.04, reject | -0.06, reject | 0.34 / 0.11 / 0.78 |
+| ridge_basis_fn | +0.39 / +0.07 / +0.61 | -0.40, reject | -0.40, reject | 0.68 / 0.19 / 0.56 |
+| lstm_fn_finbert | -0.60 / -3.65 / +1.01 | reject | -0.44, reject | 0.083 / 0.12 / 0.76 |
+| lstm_fn_volume | -0.69 / -2.82 / -2.00 | reject | -1.20, reject | 0.004 / 0.12 / 0.18 |
+| lstm_fn_event | -0.34 / -3.35 / -3.80 | reject | -1.85, reject | 0.34 / 0.13 / 0.025 |
+| lstm_fn_nobasis | -0.41 / -2.65 / -4.46 | reject | -1.34 vs lstm_price, reject | 0.33 / 0.10 / 0.32 |
+| lstm_fn_all | -0.79 / -4.12 / -7.88 | reject | -3.62, reject | 0.077 / 0.098 / 0.036 |
+| gru_fn_all | -0.63 / -5.43 / -8.37 | reject | -5.35, reject | 0.13 / 0.001 / 0.001 |
+| parents: lstm_basis / gru_basis / hybrid_basis_gate | -0.12 / -1.81 / +0.01; +0.05 / -1.01 / +2.56; +0.31 / +0.87 / +1.15 | reject; reject; no gain | | |
+| benchmarks: lstm_price / gru_price | -0.14 / -1.09 / -2.27; -0.14 / -1.48 / -2.24 | reject | | |
+
+DM p values vs parent are raw (two-sided), not corrected for the 54 comparisons; they are reported to show
+direction and consistency, not as confirmatory claims.
+
+* **No news representation helps.** Against the same network without news, every news LSTM/GRU is worse on
+  average in both sources, by 0.4 to 5.4 pp; at 20 days the full-news LSTM and GRU are worse with raw DM p of
+  0.014 / 0.002 (TWIP) and 0.036 / 0.001 (FNSPID).
+* **Ablation.** Volume features hurt most (TWIP -4.2 pp), FinBERT next, economic events least, yet still
+  negative (-1.1 and -1.9 pp). Combining all groups is not better than the best single group. Without the
+  basis, news + returns is worse than the returns-only LSTM (-0.85 and -1.34 pp).
+* **Linear check.** Adding the event balances to the basis ridge lowers its 5- and 20-day gains in both sources.
+* **Hybrid.** The trust gate with news stays close to the ridge (+0.06 / -0.04 pp) because it fell back to the
+  ridge in most refits (TWIP: kept in 23 of 55; FNSPID: 16 of 40); the small 20-day gain on TWIP (+0.12 pp vs
+  its parent, raw p 0.031) is one of 54 comparisons and the rule says no gain.
+* **What does help the LSTM is the basis:** `lstm_basis` (returns + basis) passes the rule against the original
+  LSTM on validation (+0.73 pp on average, +1.83 pp at 20 days); it stays in the pipeline as the economic LSTM.
+* Not run, as pre-registered: checkpoints and the 2023-2025 run (only for adopted models).
+* Pending: daily news with full coverage needs Guardian or NYT keys (`README_research.md`, section 6b). Given the
+  consistent negative result for two sources and three representations, a third source would be a confirmation
+  of this conclusion rather than a likely improvement.
+
+Cleanup: the news module, its configuration and candidates, the FNSPID window and the gate hybrid were removed
+from the active pipeline; the TWIP text stays in `data/lab/raw/`. Every retained forecast in all four periods was
+regenerated with the cleaned code (neural and 1990s exact, ridge within 4e-15); 11 leakage tests pass.
 
 ## Earlier experiments (before the lab), all rejected
 
