@@ -21,7 +21,7 @@ import torch
 from ..cra_data import loss_mask
 from ..train import predict, train_model
 from ..utils import set_seed
-from .models import CLIP_SD, TensorBatches, build_sequence, fit_tabular
+from .models import CLIP_SD, TensorBatches, arma_forecasts, build_sequence, fit_tabular
 
 SEQUENCE_MODELS = {"gru", "lstm"}
 INTERP_EXCLUSION_ROWS = 31
@@ -67,6 +67,11 @@ def _rows(store, tgt, h, idx_mask, Y, train_start, train_years=None):
     return tr, va, ev
 
 
+def _live(store, opts, ok):
+    """Forward testing: the single origin `live_origin` (its outcome is not known yet)."""
+    return (store.index == pd.Timestamp(opts["live_origin"])) & ok
+
+
 def _out(store, tgt, h, rows, pred, name, seed, Y):
     i = np.flatnonzero(rows)
     px = store["WTI"].values
@@ -76,7 +81,26 @@ def _out(store, tgt, h, rows, pred, name, seed, Y):
 
 
 # -----------------------------------------------------------------------------
+def run_arma(cfg, store, name, years, opts) -> pd.DataFrame:
+    """Rolling ARIMA(1,1,1) without drift: re-estimated each year on returns up to the end of Y-2."""
+    p, H = cfg["protocol"], cfg["protocol"]["horizons"]
+    tgt = target_frame(store, H)
+    r = store["r1"].values
+    start = pd.Timestamp(opts.get("train_start", p["train_start"]))
+    out = []
+    for Y in years:
+        fit = (store.index >= start) & (store.index <= years_bounds(Y)[0])
+        A = arma_forecasts(r, fit, H)
+        for j, h in enumerate(H):
+            ev = _live(store, opts, ~np.isnan(A[:, j])) if "live_origin" in opts else \
+                _rows(store, tgt, h, ~np.isnan(A[:, j]), Y, start)[2]
+            out.append(_out(store, tgt, h, ev, A[ev, j], name, 0, Y))
+    return pd.concat(out, ignore_index=True)
+
+
 def run_tabular(cfg, store, name, cand, years, opts) -> pd.DataFrame:
+    if cand["model"] == "arma":
+        return run_arma(cfg, store, name, years, opts)
     p = cfg["protocol"]
     X = store[feature_list(cfg, cand, opts.get("feature_map"))].values
     feat_ok = ~np.isnan(X).any(1)
@@ -86,6 +110,8 @@ def run_tabular(cfg, store, name, cand, years, opts) -> pd.DataFrame:
         for h in p["horizons"]:
             tr, va, ev = _rows(store, tgt, h, feat_ok, Y, pd.Timestamp(opts.get("train_start", p["train_start"])),
                                cand.get("params", {}).get("train_years"))
+            if "live_origin" in opts:
+                ev = _live(store, opts, feat_ok)
             if ev.sum() == 0 or va.sum() == 0:
                 continue
             y = tgt[h]["y"]
@@ -121,7 +147,7 @@ def run_sequence(cfg, store, name, cand, years, device, opts, save_dir=None) -> 
         win = lambda rows: np.stack([Z[i - L + 1: i + 1] for i in np.flatnonzero(rows)])
         ev_any = np.zeros(len(store), bool)
         for h in H:
-            ev_any |= _rows(store, tgt, h, idx_ok, Y, start)[2]
+            ev_any |= _live(store, opts, idx_ok) if "live_origin" in opts else _rows(store, tgt, h, idx_ok, Y, start)[2]
         Xtr, Xva = (torch.from_numpy(win(m)).to(device) for m in (tr, va))
         Xev = win(ev_any)                                                   # oilfc.train.predict takes numpy
         ytr, yva = (torch.from_numpy(Ys[m]).to(device) for m in (tr, va))
@@ -133,7 +159,7 @@ def run_sequence(cfg, store, name, cand, years, device, opts, save_dir=None) -> 
                                       TensorBatches(Xva, yva, 4096, False), cfg, device, verbose=False)
             pr = predict(model, Xev, device, batch_size=4096) * ys + ym       # unscaled, all outputs
             for j, h in enumerate(H):
-                ev_h = _rows(store, tgt, h, idx_ok, Y, start)[2]
+                ev_h = _live(store, opts, idx_ok) if "live_origin" in opts else _rows(store, tgt, h, idx_ok, Y, start)[2]
                 keep = ev_h[ev_idx]
                 out.append(_out(store, tgt, h, ev_h, pr[keep, j], name, seed, Y))
             if save_dir is not None:

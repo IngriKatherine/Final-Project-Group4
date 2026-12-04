@@ -6,9 +6,8 @@ Tabular (one model per horizon, features at the origin row):
   xgb      gradient-boosted trees, fixed shallow settings, early stopping on the inner validation year
 Sequence (one network per refit, window (L, F) -> the three horizons jointly; oilfc.train.train_model):
   gru, lstm  team RNNForecaster (2 x 64, dropout 0.2) with a 3-output head
-DLinear, TCN, PatchTST, N-HiTS and the multi-task head were rejected and removed (commit 85444fc); the
-Phase B LSTM with economic inputs and the anchored hybrids (residual, trust gate) are in commit 17b10b8;
-the Phase C news networks and the gate hybrid are in commit 0ec5529.
+Rolling ARIMA(1,1,1) baseline: arma_forecasts.
+Rejected models are summarised in EXPERIMENTS.md (search code: commit 85444fc; Phase B: 17b10b8; Phase C: 0ec5529).
 """
 from __future__ import annotations
 
@@ -67,6 +66,26 @@ def build_sequence(kind: str, L: int, F: int, n_out: int, params: dict) -> nn.Mo
         m.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(hidden, n_out))
         return m
     raise ValueError(f"unknown sequence model {kind!r}")
+
+
+def arma_forecasts(r: np.ndarray, fit_rows: np.ndarray, horizons) -> np.ndarray:
+    """Rolling ARIMA(1,1,1) without drift on log prices = zero-mean ARMA(1,1) on daily log returns.
+    Parameters are estimated on `fit_rows` only; the residual recursion then runs causally over all rows,
+    so the forecast at row t uses returns up to t. Returns (rows, horizons) of predicted h-day log returns."""
+    from statsmodels.tsa.arima.model import ARIMA
+
+    x = r[fit_rows & ~np.isnan(r)]
+    res = ARIMA(x, order=(1, 0, 1), trend="n").fit()
+    phi, theta = res.arparams[0], res.maparams[0]
+    e, prev_r, prev_e = np.zeros(len(r)), 0.0, 0.0
+    one = np.full(len(r), np.nan)
+    for t, rt in enumerate(r):
+        if np.isnan(rt):
+            continue
+        e[t] = rt - phi * prev_r - theta * prev_e
+        one[t] = phi * rt + theta * e[t]                       # E[r_{t+1} | info at t]
+        prev_r, prev_e = rt, e[t]
+    return np.column_stack([one * (1 - phi ** h) / (1 - phi) if abs(phi) < 1 else one * h for h in horizons])
 
 
 class TensorBatches:

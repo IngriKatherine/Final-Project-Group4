@@ -19,3 +19,7 @@ Thumbs.db
 
 Code/results/sample_start_check/*
 !Code/results/sample_start_check/validation_summary.*
+
+# Local model checkpoints (python 30_forecast_lab.py run lstm_basis --save-models); not pushed
+Code/results/lab/checkpoints/
+Code/results/lab/live/

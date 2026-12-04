@@ -353,6 +353,28 @@ Cleanup: the news module, its configuration and candidates, the FNSPID window an
 from the active pipeline; the TWIP text stays in `data/lab/raw/`. Every retained forecast in all four periods was
 regenerated with the cleaned code (neural and 1990s exact, ridge within 4e-15); 11 leakage tests pass.
 
+## Later phases D-F (summary; full code and records kept in local experiment branches, not pushed)
+
+Each phase froze its protocol and acceptance criteria before any run, screened on a development window and checked at
+most four finalists once on a later window. **No model qualified in any of them.** All of these periods had been
+examined before, so the results are exploratory or retrospective.
+
+| Phase | Hypotheses (configurations) | Best result | Outcome |
+|---|---|---|---|
+| D | CFTC positioning (open interest, hedging pressure), OVX implied volatility, out-of-fold residual networks (LSTM, GRU, TCN, MLP), volatility-normalised targets with Huber loss, direct MLP, rolling ARIMA baseline (38) | residual MLP with positioning: +2.4% over the ridge at 20 days on 2012-2016 (best of a 24-configuration search) | 4 finalists all worse than the strongest baseline on 2017-2022 (-1.8 to -2.5% at 20 days); correction uncorrelated with the ridge error (0.013) |
+| E | Horizon study; attention, multi-frequency and mixture-of-experts LSTMs; published N-BEATSx, N-HiTS, PatchTST, TFT (neuralforecast); EIA weekly fundamentals, daily geopolitical risk, large-basis term, curve curvature; 5-day economic LSTM analysis (28) | curve ridge +0.65% over the strongest baseline at 20 days on 2012-2016 | rejected on 2017-2022 (-0.24%); best network (attention LSTM) -1.5%; economic LSTM's 5-day lead over 2017-2022 came from 2022 and high volatility (over 2012-2022 it is -0.68% vs the ridge, DM p 0.26; 20-seed range -3.4 to -0.2%) |
+| F | 5-, 21-, 63-day horizons with daily-, weekly- and monthly-sampled LSTM/GRU, multi-frequency LSTM, futures-anchored residual LSTM, small MLP, single vs joint horizons, N-HiTS/N-BEATSx (13) | residual LSTM: -0.05% vs the futures forecast at 5 days (2005-2014) | nothing passed the screen; sampled-input networks worse than daily-input ones |
+
+**Correction (excluded from all performance claims).** The about -300% scores reported for N-BEATSx and N-HiTS in Phase E
+came from an implementation error: the published library was given unstandardised daily returns, so the networks
+barely trained. A controlled synthetic test reproduced the failure and confirmed the fix; corrected, they still fail
+(-24% / -27% at 20 days on the daily task, -30% / -42% at 1 month).
+
+**Kept from these phases:** the rolling ARIMA(1,1,1) baseline (`arima`), the horizon study (`python 30_forecast_lab.py
+horizons`: maturity-matched futures forecast +1.75 / +3.01 / +4.22% RMSE vs RW at 5 / 21 / 63 days, 1990-2023,
+retrospective) and the frozen forward test (`forecast`, `live-score`). Adding `arima` to the validation family raised the
+Holm-adjusted p values (36 tests): the basis ridge at 5 days remains the only significant validation result (0.049).
+
 ## Earlier experiments (before the lab), all rejected
 
 | Experiment | Setup | Result vs RW | Where |

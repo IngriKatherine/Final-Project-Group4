@@ -106,3 +106,8 @@ Code/
 shared code in `oilfc/lab/`), evaluated with rolling annual refits against the random walk.
 Findings and the recommendation are in [`README_research.md`](README_research.md). Every candidate
 tried, including the failures, is in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
+```bash
+python 30_forecast_lab.py data && python -m pytest tests/test_lab.py -q
+python 30_forecast_lab.py run ridge_basis_roll8 lstm_basis --period val --force && python 30_forecast_lab.py report --period val
+```

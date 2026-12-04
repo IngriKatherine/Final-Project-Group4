@@ -63,7 +63,7 @@ def test_pre_period_maps_to_eia_basis():
     assert feature_list(CFG, CFG["candidates"]["ridge_basis_smooth"], fmap) == ["basis_spot_ma5"]
 
 
-@pytest.mark.parametrize("name", ["ridge_basis_roll8", "gru_price", "lstm_price"])
+@pytest.mark.parametrize("name", ["ridge_basis_roll8", "gru_price", "lstm_price", "arima"])
 def test_forecasts_ignore_future_prices(store, name):
     """Perturbing every spot and futures price after mid-2015 leaves forecasts made before then unchanged."""
     t0 = pd.Timestamp("2015-06-30")
@@ -80,3 +80,14 @@ def test_forecasts_ignore_future_prices(store, name):
     b = run_candidate(cfg, s2, name, cand, [2015], dev)
     ka, kb = a[a.origin <= t0], b[b.origin <= t0]
     np.testing.assert_allclose(ka["pred"].values, kb["pred"].values, rtol=1e-5, atol=1e-7)
+
+
+@pytest.mark.parametrize("name", ["ridge_basis_roll8", "arima"])
+def test_live_forecast_equals_evaluation(store, name):
+    """The frozen forward test forecasts exactly as the evaluated model did at the same origin."""
+    o = pd.Timestamp("2018-03-14")
+    lcfg = dict(CFG, protocol=dict(CFG["protocol"], period_options={"live": {"live_origin": str(o.date())}}))
+    a = run_candidate(lcfg, store, name, dict(CFG["candidates"][name]), [2018], period="live").groupby("h").pred.mean()
+    b = run_candidate(CFG, store, name, dict(CFG["candidates"][name]), [2018])
+    b = b[b.origin == o].groupby("h").pred.mean()
+    np.testing.assert_allclose(a.values, b.reindex(a.index).values, rtol=0, atol=1e-12)

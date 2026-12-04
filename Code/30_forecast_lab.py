@@ -8,6 +8,9 @@ Decisions and results are recorded in EXPERIMENTS.md, methodology in README_rese
   python 30_forecast_lab.py data [--refresh]          # download raw data, build the feature store
   python 30_forecast_lab.py run  CAND [CAND ...] [--period val|final|early|pre] [--seeds 0 1 2] [--force] [--save-models]
   python 30_forecast_lab.py report [--period val|final|early|pre]
+  python 30_forecast_lab.py horizons                  # extension: predictability at 5/21/63 trading days
+  python 30_forecast_lab.py forecast [--as-of DATE]   # frozen forward test: log forecasts from the latest origin
+  python 30_forecast_lab.py live-score                # score logged forecasts whose targets have been observed
 
 Periods: val = 2012-2022 (selection; rolling annual refits); final = 2023-2026 (EXAMINED before);
 early = 2004-2011 and pre = 1990-1999 (held out; run once for a pre-registered family).
@@ -20,6 +23,7 @@ from __future__ import annotations
 import argparse
 import time
 
+import numpy as np
 import pandas as pd
 
 from oilfc.lab.data import build_store, fetch_raw, load_store
@@ -138,6 +142,81 @@ def cmd_report(cfg, args):
         print(vs.round(3).to_string(index=False))
 
 
+FREEZE_FILES = ["lab_config.yaml", "30_forecast_lab.py"] + [f"oilfc/lab/{m}.py" for m in ("data", "models", "protocol")]
+
+
+def freeze_id() -> str:
+    """Hash of the configuration and model code: forecasts from different code are never mixed in one test."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for n in FREEZE_FILES:
+        h.update((CODE_DIR / n).read_bytes())
+    return h.hexdigest()[:12]
+
+
+def cmd_forecast(cfg, args):
+    """Frozen forward test: forecasts from one origin (default: the latest row with data), each model refitted
+    exactly as in evaluation (targets up to the end of Y-2, tuning on Y-1, Y = the origin's year). Append only."""
+    store = load_store(cfg)
+    origin = pd.Timestamp(args.as_of) if args.as_of else store.index.max()
+    fid, log = freeze_id(), CODE_DIR / cfg["forward"]["log"]
+    old = pd.read_csv(log, parse_dates=["origin"]) if log.exists() else pd.DataFrame()
+    if len(old) and set(old["freeze_id"]) != {fid} and not args.new_freeze:
+        raise SystemExit(f"log was written by freeze {sorted(set(old.freeze_id))}, code is {fid}: "
+                         "pass --new-freeze only for a deliberately new forward test")
+    if len(old) and (old["origin"] == origin).any():
+        print(f"{origin.date()}: already logged"); return
+    lcfg = dict(cfg, protocol=dict(cfg["protocol"], period_options={**cfg["protocol"].get("period_options", {}),
+                                                                   "live": {"live_origin": str(origin.date())}}))
+    rows = []
+    for name in cfg["forward"]["models"]:
+        p = run_candidate(lcfg, store, name, dict(cfg["candidates"][name]), [origin.year], period="live")
+        p = p.groupby(["h", "origin", "base_price"], as_index=False)["pred"].mean()
+        rows.append(p.assign(model=name))
+    out = pd.concat(rows, ignore_index=True)
+    out = pd.concat([out, out.drop_duplicates("h").assign(model="random_walk", pred=0.0)], ignore_index=True)
+    out = out.assign(freeze_id=fid, created_utc=pd.Timestamp.now("UTC").isoformat(timespec="seconds"),
+                     forecast_price=out.base_price * np.exp(out.pred))
+    log.parent.mkdir(parents=True, exist_ok=True)
+    pd.concat([old, out], ignore_index=True).to_csv(log, index=False)
+    print(out[["origin", "model", "h", "base_price", "forecast_price"]].round(3).to_string(index=False))
+
+
+def cmd_live_score(cfg, args):
+    """Score logged forecasts whose target (h trading rows after the origin) is in the data."""
+    store = load_store(cfg)
+    log = CODE_DIR / cfg["forward"]["log"]
+    f = pd.read_csv(log, parse_dates=["origin"])
+    pos = store.index.get_indexer(f["origin"]) + f["h"].values
+    ok = pos < len(store)
+    f = f[ok].assign(target_date=store.index[pos[ok]], true_price=store["WTI"].values[pos[ok]])
+    if f.empty:
+        print("no matured forecasts yet"); return
+    rw = f[f.model == "random_walk"].set_index(["origin", "h"])["forecast_price"]
+    rows = []
+    for (m, h), g in f.groupby(["model", "h"]):
+        e = g.true_price - g.forecast_price
+        erw = g.true_price - rw.loc[list(zip(g.origin, g.h))].values
+        rows.append({"model": m, "h": h, "n": len(g), "RMSE": np.sqrt(np.mean(e ** 2)), "MAE": e.abs().mean(),
+                     "gain_vs_RW": 1 - np.sqrt(np.mean(e ** 2) / np.mean(erw ** 2)),
+                     "DirAcc": float(np.mean(np.sign(g.true_price - g.base_price) == np.sign(g.forecast_price - g.base_price)))})
+    t = pd.DataFrame(rows)
+    t.to_csv(log.parent / "scores.csv", index=False)
+    print(t.round(4).to_string(index=False))
+
+
+def cmd_horizons(cfg, args):
+    from oilfc.lab.horizons import evaluate, forecasts
+
+    fc = forecasts(load_store(cfg), range(1990, 2024))
+    per = {"1990-2023": (1990, 2023), "1990-2004": (1990, 2004), "2005-2014": (2005, 2014), "2015-2023": (2015, 2023)}
+    ev = evaluate(fc, per)
+    ev.to_csv(path(cfg, "results_dir", "tables", "horizons.csv"), index=False)
+    t = ev[ev.period == "1990-2023"].pivot_table(index=["model", "sampling"], columns="h", values=["R2_OS", "CW_p"])
+    print(t.round(3).to_string())
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -151,9 +230,15 @@ def main():
     r.add_argument("--save-models", action="store_true", help="save one checkpoint per refit year and seed")
     p = sub.add_parser("report")
     p.add_argument("--period", choices=list(YEARS), default="val")
+    sub.add_parser("horizons")
+    fc = sub.add_parser("forecast")
+    fc.add_argument("--as-of")
+    fc.add_argument("--new-freeze", action="store_true")
+    sub.add_parser("live-score")
     args = ap.parse_args()
     cfg = load_config(CODE_DIR / "lab_config.yaml")
-    {"data": cmd_data, "run": cmd_run, "report": cmd_report}[args.cmd](cfg, args)
+    {"data": cmd_data, "run": cmd_run, "report": cmd_report, "horizons": cmd_horizons, "forecast": cmd_forecast,
+     "live-score": cmd_live_score}[args.cmd](cfg, args)
 
 
 if __name__ == "__main__":

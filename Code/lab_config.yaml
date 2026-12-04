@@ -5,6 +5,8 @@
 # scores) is recorded in EXPERIMENTS.md and results/lab/tables/search_*.csv; its code is commit 85444fc.
 # Phase B (7 candidates, all rejected): EXPERIMENTS.md, results/lab/tables/phaseB_scores.csv, commit 17b10b8.
 # Phase C (16 news candidates, all rejected): EXPERIMENTS.md, results/lab/tables/phaseC_*.csv, commit 0ec5529.
+# Later phases (D-F: positioning data, residual and long-horizon networks, published architectures, news-free
+# economic data): none qualified; summarised in EXPERIMENTS.md, code kept in local experiment branches.
 # =============================================================================
 
 paths:
@@ -23,6 +25,10 @@ data:
     CL1: RCLC1d               # NYMEX WTI futures contracts 1, 2, 4 (EIA stopped publishing 2024-04-05)
     CL2: RCLC2d
     CL4: RCLC4d
+
+forward:                      # frozen forward test (30_forecast_lab.py forecast / live-score); not scheduled
+  models: [arima, ridge_basis_roll8, lstm_basis]   # + the random walk (no-change) as the benchmark
+  log: results/lab/live/forecasts.csv               # one row per origin x model x horizon; append only
 
 timing:
   market_lag_rows: 1          # futures: settlement of day t-1 at row t
@@ -85,3 +91,4 @@ candidates:
   lstm_price:      {model: lstm, groups: [price], seeds: [0, 1, 2, 3, 4]}    # team LSTM (the course model)
   # --- Phase C benchmark (all news candidates rejected: EXPERIMENTS.md, commit 0ec5529) ---
   lstm_basis:      {model: lstm, groups: [price, basis], seeds: [0, 1, 2, 3, 4], parent: lstm_price}   # economic LSTM
+  arima:           {model: arma, groups: [price]}                   # rolling ARIMA(1,1,1), no drift (baseline)
