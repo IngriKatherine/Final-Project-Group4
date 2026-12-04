@@ -1,0 +1,14 @@
+# Everything the presentation app (app.py) needs, on its own:
+#     cd Final-Group-Presentation
+#     pip install -r requirements-presentation.txt
+# The app reads ../Data and ../Code (config.yaml, results/, input_models/satellite/), so keep this
+# folder next to them. Versions follow the course's Streamlit examples (Data-Visualization/streamlit).
+
+streamlit==1.60.0
+plotly==6.2.0
+# Streamlit 1.60's web server breaks with starlette >= 1.5: images fail to load
+# with "Expected ASGI message 'http.response.start', but got 'http.response.body'".
+starlette>=0.40,<1.5
+numpy>=1.26
+pandas>=2.1
+pyyaml>=6.0

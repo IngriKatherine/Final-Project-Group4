@@ -1,0 +1,33 @@
+{
+  "rows": 5455,
+  "start": "2006-01-02",
+  "end": "2026-11-30",
+  "columns": [
+    "WTI",
+    "BRENT",
+    "USD_BROAD",
+    "UST10Y",
+    "UST2Y",
+    "FEDFUNDS",
+    "BREAKEVEN10Y",
+    "DXY",
+    "GOLD",
+    "SP500",
+    "VIX",
+    "NATGAS",
+    "XLE",
+    "HZ_SAT_FLOW_MBD",
+    "HZ_SAT_ANCHOR_MBBL",
+    "HZ_SAT_LARGE_N",
+    "HZ_OBS_AGE_D",
+    "HZ_AIS_FLOW_MBD",
+    "HZ_SAT_AVAILABLE"
+  ],
+  "supply_first_observed": {
+    "HZ_SAT_FLOW_MBD": "2023-01-13",
+    "HZ_SAT_ANCHOR_MBBL": "2023-01-13",
+    "HZ_SAT_LARGE_N": "2023-01-13",
+    "HZ_OBS_AGE_D": "2023-01-13",
+    "HZ_AIS_FLOW_MBD": "2019-01-07"
+  }
+}

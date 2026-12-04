@@ -1,124 +1,113 @@
 # =============================================================================
-# Central configuration for the whole pipeline.
-# Every script reads this file, so change settings here, not inside scripts.
+# One configuration for the whole project. Paths are relative to the repo root.
+# The satellite pipeline has its own file: input_models/satellite/config_satellite.yaml
 # =============================================================================
 
 seed: 42
 
 paths:
-  raw_dir: data/raw
-  processed_dir: data/processed
-  results_dir: results
+  fred_dir: Data/FRED
+  yahoo_dir: Data/YAHOO
+  charts_dir: Data/charts
+  processed_dir: Data/processed
+  satellite_features: Data/processed/satellite_features.csv          # input_models/satellite/s07
+  portwatch_daily: Data/satellite/series/portwatch_hormuz_daily.csv  # input_models/satellite/s07
+  results_dir: Code/results
 
 # -----------------------------------------------------------------------------
-# Data (01_fetch_data.py, 02_preprocess.py)
+# Data (data_collection/)
 # -----------------------------------------------------------------------------
 data:
   start_date: "2000-01-01"
-  end_date: "2025-12-31"
-  frequency: "B"            # "B" = business daily, "W-FRI" = weekly (Friday close)
-  target: "WTI"             # "WTI" or "BRENT" (column name after renaming below)
-  ohlcv_tickers: {WTI: "CL=F"}
+  end_date: "2026-11-30"
+  target: WTI
 
-  # FRED series are downloaded as CSV from fred.stlouisfed.org (no API key needed).
-  fred_series:
-    WTI: DCOILWTICO         # WTI spot price, USD/bbl
+  fred_series:              # downloaded as CSV from fred.stlouisfed.org (no API key)
+    WTI: DCOILWTICO         # WTI spot price, USD/bbl  (the target)
     BRENT: DCOILBRENTEU     # Brent spot price, USD/bbl
     USD_BROAD: DTWEXBGS     # Nominal broad US dollar index (starts 2006)
     UST10Y: DGS10           # 10-year Treasury yield
     UST2Y: DGS2             # 2-year Treasury yield
     FEDFUNDS: DFF           # Effective federal funds rate
-    BREAKEVEN10Y: T10YIE    # 10-year breakeven inflation (starts 2003)
+    BREAKEVEN10Y: T10YIE    # 10-year breakeven inflation
 
-  # Yahoo Finance tickers (downloaded with yfinance, adjusted close).
-  yahoo_tickers:
+  yahoo_tickers:            # adjusted close via yfinance
     DXY: "DX-Y.NYB"         # ICE US dollar index
     GOLD: "GC=F"            # Gold futures
-    SP500: "^GSPC"          # S&P 500 index
+    SP500: "^GSPC"          # S&P 500
     VIX: "^VIX"             # Equity volatility index
     NATGAS: "NG=F"          # Henry Hub natural gas futures
     XLE: "XLE"              # Energy sector ETF
 
-  # How to treat WTI's negative print on 2020-04-20 (-37.63 USD/bbl).
-  # "clip" -> floor at min_price, "drop" -> remove the day, "keep" -> leave it,
-  # "interpolate" -> replace with a time interpolation of the neighbouring days.
-  # Clipping at $1 creates log returns of -290% and +219% on 20/21 April, which
-  # doubles the measured volatility and distorts ARIMA (1-day RMSE 2.12 vs 1.93).
-  negative_price_policy: "interpolate"
+  ohlcv_ticker: "CL=F"      # WTI futures Open/High/Low/Close/Volume -> the chart images
+
+  # WTI settled at -37.63 on 2020-04-20; replace it by a time interpolation of its neighbours.
+  negative_price_policy: interpolate   # interpolate | clip | drop | keep
   min_price: 1.0
 
+  # Strait of Hormuz supply inputs (built by input_models/satellite, s01-s07)
+  ais_lag_days: 3           # PortWatch AIS data are published a few days late
+  barrels_per_tonne: 7.33
+
 # -----------------------------------------------------------------------------
-# Train / validation / test split (chronological, never shuffled)
+# Chart images (data_collection/build_charts.py), after Ren et al. (2024)
+# -----------------------------------------------------------------------------
+charts:
+  window: 20                # trading days per image
+  height: 32                # pixels; width = 3 x window
+  style: volume_intensity   # volume_intensity | no_volume | jiang
+  min_intensity: 0.1
+  max_stale_days: 5         # an origin uses the latest chart ending at most this many days before it
+
+# -----------------------------------------------------------------------------
+# Chronological split by forecast ORIGIN date (targets never cross a boundary)
 # -----------------------------------------------------------------------------
 split:
-  train_end: "2018-12-31"
-  val_end: "2021-12-31"     # test = everything after val_end
+  train_end: "2024-12-31"
+  val_end: "2025-12-31"     # test = 2026, the Strait of Hormuz shock
 
 # -----------------------------------------------------------------------------
-# Supervised framing
-# -----------------------------------------------------------------------------
-framing:
-  lookback: 30              # input window length (time steps)
-  horizons: [1, 5, 20]      # steps ahead; direct strategy = one model per horizon
-  target_transform: "log_return"   # "log_return" (recommended) or "level"
-  feature_transform: "log_return"  # transform for price-like features; rates use first differences
-
-# -----------------------------------------------------------------------------
-# Models (04_train_rnn.py)
+# Main model (main_model/model.py): dual-memory LSTM + chart embedding
 # -----------------------------------------------------------------------------
 model:
-  type: "lstm"              # "lstm" or "gru"
-  hidden_size: 64
-  num_layers: 2
-  dropout: 0.2
-  bidirectional: false
+  horizons: [1, 5, 20]      # business days ahead; one output neuron per horizon
 
+  long_memory:              # WTI + every FRED / Yahoo driver
+    lookback: 250           # ~1 trading year
+    hidden_size: 64
+    num_layers: 2
+    dropout: 0.2
+
+  short_memory:             # WTI + Hormuz supply features from the satellite images
+    lookback: 20            # ~1 trading month
+    hidden_size: 32
+    num_layers: 1
+
+  chart:                    # CNN encoder of the latest chart image -> extra neurons
+    channels: [32, 64]
+    embedding_dim: 32
+    dropout: 0.25
+
+  fusion:
+    hidden_size: 64
+    dropout: 0.2
+
+# -----------------------------------------------------------------------------
+# Training (main_model/train.py): forward pass, backpropagation, gradient descent
+# -----------------------------------------------------------------------------
 training:
+  optimizer: adam           # adam | sgd
+  learning_rate: 0.001
+  momentum: 0.9             # sgd only
+  weight_decay: 0.00001
   batch_size: 64
   max_epochs: 200
-  learning_rate: 0.001
-  weight_decay: 0.0
-  patience: 20              # early stopping on validation loss
+  patience: 20              # early stopping: epochs without a better performance index
   grad_clip: 1.0
-  loss: "mse"               # "mse" or "huber"
+  loss: mse                 # mse | huber  (on standardised log returns)
+  # Performance index used to pick the best epoch (on validation) and reported on test:
+  #   rmse_usd  root mean squared price error, USD/bbl (lower is better)
+  #   mae_usd   mean absolute price error, USD/bbl     (lower is better)
+  #   dir_acc   share of correctly predicted up/down moves (higher is better)
+  performance_index: rmse_usd
   num_workers: 0
-
-# -----------------------------------------------------------------------------
-# Baselines (03_baselines.py)
-# -----------------------------------------------------------------------------
-baselines:
-  arima_order: [1, 1, 1]    # set auto: true to search with pmdarima instead
-  auto: false               # true -> pmdarima.auto_arima on TRAIN log prices (d fixed at 1)
-  max_p: 5                  # search limits for auto
-  max_q: 5
-  refit_every: 20           # refit ARIMA every N test steps (rolling origin)
-  # ARIMAX drivers (as in Okasha & Zaher 2026): "all" or a list of column names.
-  # Each driver enters as its return / difference of the PREVIOUS day, so the
-  # first forecast step uses only information known at the origin; later steps
-  # set future driver moves to 0 (random-walk forecast of the drivers).
-  exog: "all"
-
-# -----------------------------------------------------------------------------
-# SHAP (05_shap_analysis.py)
-# -----------------------------------------------------------------------------
-shap:
-  explainer: "gradient"     # "gradient" (on the RNN) or "tree" (LightGBM surrogate, as in Okasha & Zaher 2026)
-  background_size: 200      # samples from TRAIN used as background
-  explain_size: 500         # samples from VALIDATION that are explained
-  selection_rule: "top_k"   # "top_k" or "cumulative"
-  top_k: 4
-  cumulative_threshold: 0.80
-
-# -----------------------------------------------------------------------------
-# Experiments (06_run_experiments.py, 07_ablations.py)
-# -----------------------------------------------------------------------------
-experiments:
-  models: ["lstm", "gru"]
-  feature_sets: ["price_only", "all", "shap_selected"]
-  seeds: [0, 1, 2]
-
-ablations:
-  hidden_size: [32, 64, 128]
-  num_layers: [1, 2, 3]
-  lookback: [10, 30, 60]
-  dropout: [0.0, 0.2, 0.4]
