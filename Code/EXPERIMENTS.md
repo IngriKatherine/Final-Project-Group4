@@ -81,6 +81,61 @@ for all model, protocol and evaluation code; config and script differ only by th
 Post-hoc (chosen after seeing results): Stouffer combination of 2004-2011 and 2023-2026, Holm over 12:
 p = 0.010 / 0.008 / 0.046 for the primary (`heldout_combined_posthoc.csv`).
 
+## Phase B: the basis signal in economic and neural models (pre-registered 2026-12-04, before any run)
+
+Question: can the one verified signal (front futures vs spot basis) be used better, by a better economic
+specification or by deep learning? Starting point `203a7c8`; all of its forecasts were re-verified bit for bit
+(ridge/XGB on CPU, GRU on the A10G GPU).
+
+**Reference** = `ridge_basis_roll8`, validation rel = +0.15 / +0.59 / +1.38% (mean +0.71%). Benchmarks: RW,
+`gru_price`, `lstm_price` (team architecture, zero drift), `ar1`.
+
+**Diagnostics seen before fixing the candidates** (validation years only, recorded so they are not mistaken for
+untouched evidence): the slope of spot returns on the basis varies with business days to the front contract's
+expiry. It is about zero when the basis is observed on expiry day at every horizon, and at 20 days it is large
+mid-cycle (2.7 to 4.6) and near zero just after a roll. Bins are noisy (about 25 independent 20-day observations
+each) and were not used to tune any candidate.
+
+**Candidates** (all rolling origin, annual refits, no drift; neural: 5 seeds, seed-averaged):
+
+| Round | Candidate | Definition |
+|---|---|---|
+| 1 | ridge_basis_tau | R1: maturity-adjusted basis, basis x min(h, d) / d, d = business days from the futures observation to the front contract's expiry (NYMEX rule, ex-ante holiday calendar); 0 when observed on expiry day; 8-year window |
+| 1 | ridge_basis_asym | R2: separate slopes for contango and backwardation (max(basis, 0), min(basis, 0)); 8-year window |
+| 1 | ridge_basis_tau_asym | R1 + R2 |
+| 2 | lstm_price | benchmark: team LSTM on returns (the course's main model, in the lab protocol) |
+| 2 | lstm_econ | LSTM with the economic inputs: returns, 20-day volatility, basis, maturity-adjusted basis (3 horizons), days to expiry |
+| 2 | hybrid_residual | anchor forecast + LSTM residual correction; zero-initialised residual head, so training starts at the anchor |
+| 2 | hybrid_gate | (1 + tanh g) x anchor, g from an LSTM on the economic inputs: learns when to trust the basis; zero-initialised (g = 0) |
+
+The **anchor** is the Round 1 winner (highest mean gain among accepted), or `ridge_basis_roll8` if none is
+accepted; it is fitted on exactly the reference's rows, so an inactive network reproduces the anchor exactly.
+Hybrids keep the trained network only if it beats the anchor on the inner validation year (otherwise they return
+the anchor). All neural candidates train jointly on the 3 horizons (multi-horizon heads).
+Round 3, only if a hybrid is within the no-gain band below: at most two variants (GRU cell; hidden 32 + dropout 0.4).
+
+**Decision rule** (validation 2012-2022; delta_h = rel_candidate - rel_reference in percentage points):
+
+* **reject**: mean delta < 0, or delta < -0.25 pp at any horizon;
+* **accept** (advance to confirmation): mean delta >= +0.10 pp, delta >= -0.10 pp at every horizon, and better than
+  the reference in at least 6 of 11 years at 2 or more horizons; neural candidates also need every seed's mean
+  delta >= 0;
+* otherwise **no gain** (not adopted: the simpler reference is kept);
+* "deep learning adds value" requires a hybrid to be accepted against the reference *and* against its anchor.
+
+Reported for every candidate: RMSE, MAE, out-of-sample R2 (vs RW), Clark-West vs RW, Diebold-Mariano vs the
+reference, years better than RW and than the reference. Significance is not required on validation (too little
+power), but no improvement is claimed from validation alone.
+
+**Confirmation** (R3; investigated first, see below): accepted candidates and the reference are pre-registered
+(hash file) and evaluated **once** on 1990-1999, a decade that no experiment has used. Claims there need
+Holm-adjusted p < 0.05 (CW vs RW; DM vs reference for "better than the reference"). 2004-2011 and 2023-2026 are
+reported once for accepted candidates, never used to choose.
+
+R4 (full futures curve after April 2024 from free data): Yahoo serves only live contracts (e.g. CLF27 from
+2023); every expired contract (CLK24 ... CLH26) returns "not found", so the curve cannot be rebuilt for
+2024-04 .. 2026 from free sources. Not pursued; the deployable model stays front-month only.
+
 ## Earlier experiments (before the lab), all rejected
 
 | Experiment | Setup | Result vs RW | Where |
