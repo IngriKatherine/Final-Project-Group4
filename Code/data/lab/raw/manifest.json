@@ -1,12 +1,12 @@
 {
-  "fetched_utc": "2026-12-04T09:02:50+00:00",
+  "fetched_utc": "2026-12-04T15:39:38+00:00",
   "files": {
     "RCLC1d.xls": "a5a4bb8f1d4c50719caf0ab61130ce21f3c0d75730679755db28a17ca090f357",
     "RCLC2d.xls": "749032e42892e2325342511c504e0331c1a4a59d9cdacfce55e0199c297f5ca9",
     "RCLC3d.xls": "8932acc5b28d32b3c93503fced8991c6d2e3658fc073daceb655a3a21946d40d",
     "RCLC4d.xls": "cc01848d69507b2a689316025a0a6d19bea8da3eeb116e606f399616dc87cf60",
     "WCESTUS1w.xls": "34c18c9264d1db9bdd42e693c47d8efbf7cc83ec83e8285e2e5640101cc1930a",
-    "fred.csv": "f2b16e3058a082b1d43af985ce0e8f37bc6fb421e0b0e461ec6ff3e47952c2f4",
+    "fred.csv": "bd7c4ac9ea62d1d28e03ef24d00f590934f30e2c852101d13f63f3e11912b976",
     "yahoo.csv": "a236adc96c7838de961ce2b14a89ad18340f6711ba141bec33464aa425a40f54"
   }
 }

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 import torch
 
-from oilfc.lab.data import build_store, load_raw, load_store
-from oilfc.lab.protocol import _rows, run_candidate, target_frame, years_bounds
+from oilfc.lab.data import build_store, load_raw, load_store, wti_expiries
+from oilfc.lab.protocol import _rows, feature_list, run_candidate, target_frame, years_bounds
 from oilfc.utils import CODE_DIR, load_config
 
 CFG = load_config(CODE_DIR / "lab_config.yaml")
@@ -57,7 +57,20 @@ def test_split_rows(store):
             assert (t[va].year == Y - 1).all() and (t[ev].year == Y).all()
 
 
-@pytest.mark.parametrize("name", ["ridge_basis_roll8", "gru_price"])
+def test_expiry_rule_known_dates():
+    """CME last trading days: Dec-2022 (Thanksgiving week), May-2020 (25th a Saturday), Jul-2024 (Juneteenth)."""
+    e = wti_expiries(2020, 2024)
+    for d in ("2022-11-21", "2020-04-21", "2024-06-20"):
+        assert pd.Timestamp(d) in e
+
+
+def test_pre_period_maps_to_eia_basis():
+    fmap = CFG["protocol"]["period_options"]["pre"]["feature_map"]
+    cols = feature_list(CFG, CFG["candidates"]["ridge_basis_tau"], 5, fmap)
+    assert cols == ["basis_spot_tau_h5"]
+
+
+@pytest.mark.parametrize("name", ["ridge_basis_roll8", "ridge_basis_tau", "gru_price", "hybrid_gate"])
 def test_forecasts_ignore_future_prices(store, name):
     """Perturbing every spot and futures price after mid-2015 leaves forecasts made before then unchanged."""
     t0 = pd.Timestamp("2015-06-30")
@@ -65,8 +78,11 @@ def test_forecasts_ignore_future_prices(store, name):
     rng = np.random.default_rng(0)
     after = s2.index > t0
     s2.loc[after, "WTI"] *= np.exp(rng.normal(0, 0.05, after.sum()))
-    s2.loc[after, "basis_y"] += rng.normal(0, 0.01, after.sum())
+    for c in [c for c in s2.columns if c.startswith("basis")]:          # all basis-derived inputs
+        s2.loc[after, c] += rng.normal(0, 0.01, after.sum())
     cand = dict(CFG["candidates"][name], seeds=[0])
+    if cand["model"] == "hybrid":
+        cand["params"] = dict(cand["params"], anchor="ridge_basis_roll8")
     cfg = dict(CFG, training=dict(CFG["training"], max_epochs=3))
     dev = torch.device("cpu")
     a = run_candidate(cfg, store, name, cand, [2015], dev)

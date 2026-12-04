@@ -6,12 +6,14 @@ changes between experiments. Protocol: oilfc/lab/protocol.py. Scoring: oilfc/lab
 Decisions and results are recorded in EXPERIMENTS.md, methodology in README_research.md.
 
   python 30_forecast_lab.py data [--refresh]          # download raw data, build the feature store
-  python 30_forecast_lab.py run  CAND [CAND ...] [--period val|final] [--seeds 0 1 2] [--force]
-  python 30_forecast_lab.py report [--period val|final]
+  python 30_forecast_lab.py run  CAND [CAND ...] [--period val|final|early|pre] [--seeds 0 1 2] [--force] [--save-models]
+  python 30_forecast_lab.py report [--period val|final|early|pre]
 
-Periods: val = 2012-2022 (selection; rolling annual refits), final = 2023-2026 (EXAMINED before).
+Periods: val = 2012-2022 (selection; rolling annual refits); final = 2023-2026 (EXAMINED before);
+early = 2004-2011 and pre = 1990-1999 (held out; run once for a pre-registered family).
 Predictions: results/lab/predictions/{period}/{candidate}.csv.gz
-Tables:      results/lab/tables/{period}_scores.csv, {period}_by_year.csv
+Checkpoints: results/lab/checkpoints/{period}/{candidate}/{year}_s{seed}.pt (--save-models)
+Tables:      results/lab/tables/{period}_scores.csv, {period}_by_year.csv, {period}_vs_reference.csv
 """
 from __future__ import annotations
 
@@ -22,11 +24,11 @@ import pandas as pd
 
 from oilfc.lab.data import build_store, fetch_raw, load_store
 from oilfc.cra_metrics import holm
-from oilfc.lab.evaluate import score, yearly
+from oilfc.lab.evaluate import decide_vs_reference, score, yearly
 from oilfc.lab.protocol import run_candidate
 from oilfc.utils import CODE_DIR, load_config, path
 
-YEARS = {"val": "val_years", "final": "final_years", "early": "early_years"}
+YEARS = {"val": "val_years", "final": "final_years", "early": "early_years", "pre": "pre_years"}
 
 
 def pred_file(cfg, period, name):
@@ -71,7 +73,8 @@ def cmd_run(cfg, args):
             print(f"{name}: exists, skipped (--force to rerun)")
             continue
         t = time.time()
-        preds = run_candidate(cfg, store, name, cand, years)
+        ckpt = path(cfg, "results_dir", "checkpoints", args.period, name) if args.save_models else None
+        preds = run_candidate(cfg, store, name, cand, years, period=args.period, save_dir=ckpt)
         preds.to_csv(f, index=False)
         print(f"{name}: {len(preds)} forecasts in {time.time() - t:.0f}s -> {f.name}", flush=True)
 
@@ -81,11 +84,17 @@ def cmd_report(cfg, args):
     interp = store.index[store["interp"] == 1]
     files = sorted(path(cfg, "results_dir", "predictions", args.period).glob("*.csv.gz"))
     preds = pd.concat([pd.read_csv(f, parse_dates=["origin", "target_date"]) for f in files], ignore_index=True)
-    s, y = score(preds, interp), yearly(preds, interp)
+    ref = cfg["final"]["primary"]
+    s, y = score(preds, interp, ref), yearly(preds, interp)
+    multi = preds.groupby("candidate").seed.nunique()
+    per_seed = preds[preds.candidate.isin(multi[multi > 1].index)]
+    seed_s = score(pd.concat([per_seed.assign(candidate=per_seed.candidate + "#" + per_seed.seed.astype(str)),
+                              preds[preds.candidate == ref]]), interp, ref) if len(per_seed) else None
+    vs = decide_vs_reference(s, seed_s)
     if args.period != "val":                       # sub-periods, and Holm over the pre-registered family
         fam = [cfg["final"]["primary"]] + cfg["final"]["secondary"]
-        subs = {"final": [("2023-2025", [2023, 2024, 2025]), ("2026", [2026])], "early": []}[args.period]
-        parts = [s.assign(period=args.period)] + [score(preds[preds.year.isin(y_)], interp).assign(period=lab)
+        subs = {"final": [("2023-2025", [2023, 2024, 2025]), ("2026", [2026])]}.get(args.period, [])
+        parts = [s.assign(period=args.period)] + [score(preds[preds.year.isin(y_)], interp, ref).assign(period=lab)
                                                   for lab, y_ in subs]
         s = pd.concat(parts, ignore_index=True)
         for _, g in s[s.candidate.isin(fam)].groupby("period"):
@@ -94,11 +103,14 @@ def cmd_report(cfg, args):
     tdir.mkdir(parents=True, exist_ok=True)
     s.to_csv(tdir / f"{args.period}_scores.csv", index=False)
     y.to_csv(tdir / f"{args.period}_by_year.csv", index=False)
+    vs.to_csv(tdir / f"{args.period}_vs_reference.csv", index=False)
     cols = (["period"] if "period" in s else []) + ["candidate", "h", "n", "RMSE", "RMSE_RW", "rel_impr", "seed_rel_min", "seed_rel_max", "R2_OS", "DirAcc",
-            "years_better", "years", "CW_p", "CW_p_holm", "DM_p", "decision"] + (["CW_p_holm_family"] if "CW_p_holm_family" in s else [])
+            "years_better", "years", "CW_p", "CW_p_holm", "DM_p", "delta_ref", "years_better_ref", "DM_ref_p", "decision"] + (["CW_p_holm_family"] if "CW_p_holm_family" in s else [])
     with pd.option_context("display.width", 250, "display.max_rows", 500):
         print(s[cols].round(4).to_string(index=False))
     print(f"\n{len(s)} candidate x horizon tests in the Holm family")
+    print(f"\nVersus the reference {ref} (delta in percentage points; rule in EXPERIMENTS.md, Phase B):")
+    print(vs.round(3).to_string(index=False))
 
 
 def main():
@@ -111,6 +123,7 @@ def main():
     r.add_argument("--period", choices=list(YEARS), default="val")
     r.add_argument("--seeds", nargs="+", type=int)
     r.add_argument("--force", action="store_true")
+    r.add_argument("--save-models", action="store_true", help="save one checkpoint per refit year and seed")
     p = sub.add_parser("report")
     p.add_argument("--period", choices=list(YEARS), default="val")
     args = ap.parse_args()

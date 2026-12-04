@@ -11,7 +11,8 @@ paths:
   results_dir: results/lab
 
 data:
-  start: "1990-01-01"
+  start: "1986-01-01"         # FRED spot starts 1986-01-02 (history before 1990 added for the pre period;
+                              # stored values unchanged: fetch_raw refuses to extend if any overlap value differs)
   fred:
     WTI: DCOILWTICO           # target and trading calendar (EIA Cushing spot)
   yahoo:
@@ -33,6 +34,9 @@ protocol:
   early_years: [2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011]   # never evaluated out of sample by any
                               # experiment (always training data); added after the final run as a robustness
                               # period for the same fixed family (pre-registration hash in results/lab/tables)
+  pre_years: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999]   # never used by any experiment
+  period_options:             # Yahoo CL=F starts 2000-08: the pre period uses the EIA front-month basis
+    pre: {train_start: "1986-01-01", feature_map: {basis_y: basis_spot}}
   # refit for evaluation year Y: train on targets <= end of Y-2, inner validation (early stopping,
   # alpha) on targets in Y-1, forecast origins whose target falls in Y
   horizons: [1, 5, 20]
@@ -62,6 +66,11 @@ feature_groups:
   curve: [slope12, slope14, d_slope14_5, basis_spot]      # EIA futures, ends 2024-04
   basis: [basis_y]                                        # front futures vs spot, Yahoo, to 2026
   basis_smooth: [basis_y_ma5]
+  # Phase B ("{h}": one column per horizon; tabular models use the forecast horizon's column)
+  basis_tau: ["basis_y_tau_h{h}"]                                      # R1 maturity-adjusted
+  basis_asym: [basis_y_pos, basis_y_neg]                              # R2 contango / backwardation
+  basis_tau_asym: ["basis_y_tau_pos_h{h}", "basis_y_tau_neg_h{h}"]
+  econ: [r1, rv20, basis_y, "basis_y_tau_h{h}", dte]                  # sequence inputs (all horizons)
 
 candidates:
   # --- benchmarks ------------------------------------------------------------
@@ -75,3 +84,11 @@ candidates:
   ridge_basis_roll8:  {model: ridge, groups: [basis], params: {train_years: 8}}   # PRIMARY
   ridge_curveonly:    {model: ridge, groups: [curve]}                      # validation evidence; EIA ends 2024-04
   ridge_basis_curve:  {model: ridge, groups: [basis, curve]}               # validation evidence only
+  # --- Phase B (pre-registered in EXPERIMENTS.md before any run) ---------------
+  ridge_basis_tau:      {model: ridge, groups: [basis_tau], params: {train_years: 8}}
+  ridge_basis_asym:     {model: ridge, groups: [basis_asym], params: {train_years: 8}}
+  ridge_basis_tau_asym: {model: ridge, groups: [basis_tau_asym], params: {train_years: 8}}
+  lstm_price:      {model: lstm, groups: [price], seeds: [0, 1, 2, 3, 4]}                # team LSTM benchmark
+  lstm_econ:       {model: lstm, groups: [econ], seeds: [0, 1, 2, 3, 4]}
+  hybrid_residual: {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: residual, cell: lstm, anchor: ANCHOR}}
+  hybrid_gate:     {model: hybrid, groups: [econ], seeds: [0, 1, 2, 3, 4], params: {mode: gate, cell: lstm, anchor: ANCHOR}}
