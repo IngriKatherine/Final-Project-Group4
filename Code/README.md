@@ -99,3 +99,10 @@ Code/
 │   └── shap/             # importances and selected features
 └── notebooks/            # exploratory work only; final code goes in the scripts
 ```
+
+## Forecasting lab (branch `aditi-shukla`)
+
+`30_forecast_lab.py` is one pipeline for every candidate approach (configured in `lab_config.yaml`,
+shared code in `oilfc/lab/`), evaluated with rolling annual refits against the random walk.
+Findings and the recommendation are in [`README_research.md`](README_research.md). Every candidate
+tried, including the failures, is in [`EXPERIMENTS.md`](EXPERIMENTS.md).

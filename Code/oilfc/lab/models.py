@@ -1,19 +1,12 @@
-"""Model registry for the forecasting lab.
+"""Model registry for the forecasting lab (active candidates only; see EXPERIMENTS.md for the rest).
 
 Tabular (one model per horizon, features at the origin row):
   futures  no estimation: the front-month futures price is the spot forecast (Alquist & Kilian 2010)
-  ridge  standardised linear regression, alpha chosen on the inner validation year
-  xgb    gradient-boosted trees, fixed shallow settings, early stopping on the inner validation year
-Sequence (one network per refit, window (L, F) -> the three horizons jointly; trained with
-oilfc.train.train_model):
-  gru       team RNNForecaster (2 x 64, dropout 0.2) with a 3-output head
-  dlinear   Zeng et al. (2023): moving-average trend/remainder split + linear maps
-  tcn       Bai, Kolter & Koltun (2018): causal dilated residual convolutions
-  patchtst  Nie et al. (2023): channel-independent patches + Transformer encoder (optional RevIN)
-  nhits     Challu et al. (2023): MLP blocks on multi-rate pooled inputs with residual backcasts
-Multi-task option (any sequence model): extra outputs for the direction of each horizon and the
-log realised volatility of the next 20 days; the loss is the MSE over all outputs (Brier loss for
-directions), and only the return outputs are used as forecasts.
+  ridge    standardised linear regression, alpha chosen on the inner validation year
+  xgb      gradient-boosted trees, fixed shallow settings, early stopping on the inner validation year
+Sequence (one network per refit, window (L, F) -> the three horizons jointly; oilfc.train.train_model):
+  gru      team RNNForecaster (2 x 64, dropout 0.2) with a 3-output head (benchmark)
+DLinear, TCN, PatchTST, N-HiTS and the multi-task head were rejected and removed (commit 85444fc).
 """
 from __future__ import annotations
 
@@ -63,99 +56,14 @@ def fit_tabular(kind: str, Xtr, ytr, Xva, yva, params: dict, seed: int = 0):
 
 
 # -----------------------------------------------------------------------------
-# Sequence models: (B, L, F) -> (B, n_out)
+# Sequence model: (B, L, F) -> (B, n_out)
 # -----------------------------------------------------------------------------
-class RevIN(nn.Module):
-    """Per-window, per-channel input normalisation (Kim et al. 2022), inputs only."""
-
-    def forward(self, x):
-        return (x - x.mean(1, keepdim=True)) / (x.std(1, keepdim=True) + 1e-5)
-
-
-class DLinear(nn.Module):
-    def __init__(self, L, F, n_out, kernel=25, **_):
-        super().__init__()
-        self.pool = nn.AvgPool1d(kernel, stride=1, padding=kernel // 2, count_include_pad=False)
-        self.lin_t, self.lin_s = nn.Linear(L * F, n_out), nn.Linear(L * F, n_out)
-
-    def forward(self, x):
-        trend = self.pool(x.transpose(1, 2)).transpose(1, 2)
-        return self.lin_t(trend.flatten(1)) + self.lin_s((x - trend).flatten(1))
-
-
-class TCN(nn.Module):
-    def __init__(self, L, F, n_out, channels=32, kernel=3, levels=5, dropout=0.2, **_):
-        super().__init__()
-        self.blocks, c_in = nn.ModuleList(), F
-        for i in range(levels):
-            d = 2 ** i
-            self.blocks.append(nn.ModuleDict({
-                "conv1": nn.Conv1d(c_in, channels, kernel, dilation=d), "conv2": nn.Conv1d(channels, channels, kernel, dilation=d),
-                "skip": nn.Conv1d(c_in, channels, 1) if c_in != channels else nn.Identity()}))
-            c_in = channels
-        self.pad = [(kernel - 1) * 2 ** i for i in range(levels)]
-        self.drop, self.head = nn.Dropout(dropout), nn.Linear(channels, n_out)
-
-    def forward(self, x):
-        h = x.transpose(1, 2)
-        for p, b in zip(self.pad, self.blocks):
-            o = self.drop(torch.relu(b["conv1"](nn.functional.pad(h, (p, 0)))))   # left padding = causal
-            o = self.drop(torch.relu(b["conv2"](nn.functional.pad(o, (p, 0)))))
-            h = torch.relu(o + b["skip"](h))
-        return self.head(h[:, :, -1])
-
-
-class PatchTST(nn.Module):
-    def __init__(self, L, F, n_out, patch=8, stride=4, d_model=64, heads=4, layers=2, dropout=0.2, revin=False, **_):
-        super().__init__()
-        self.revin = RevIN() if revin else nn.Identity()
-        self.patch, self.stride = patch, stride
-        n_p = (L - patch) // stride + 1
-        self.embed = nn.Linear(patch, d_model)
-        self.pos = nn.Parameter(torch.zeros(1, n_p, d_model))
-        enc = nn.TransformerEncoderLayer(d_model, heads, 2 * d_model, dropout, batch_first=True, norm_first=True)
-        self.encoder = nn.TransformerEncoder(enc, layers)
-        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(F * n_p * d_model, n_out))
-        self.F = F
-
-    def forward(self, x):
-        x = self.revin(x)
-        B = x.shape[0]
-        p = x.transpose(1, 2).unfold(2, self.patch, self.stride)          # (B, F, n_p, patch)
-        h = self.embed(p.reshape(B * self.F, -1, self.patch)) + self.pos
-        h = self.encoder(h).reshape(B, -1)
-        return self.head(h)
-
-
-class NHiTS(nn.Module):
-    def __init__(self, L, F, n_out, pools=(8, 4, 1), hidden=256, dropout=0.2, **_):
-        super().__init__()
-        self.L, self.pools = L, pools
-        self.blocks = nn.ModuleList()
-        for k in pools:
-            n_in = F * (L // k)
-            self.blocks.append(nn.Sequential(nn.Linear(n_in, hidden), nn.ReLU(), nn.Dropout(dropout),
-                                             nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, L + n_out)))
-
-    def forward(self, x):
-        resid, out = x.clone(), 0.0
-        for k, blk in zip(self.pools, self.blocks):
-            pooled = nn.functional.max_pool1d(resid.transpose(1, 2), k, k) if k > 1 else resid.transpose(1, 2)
-            o = blk(pooled.flatten(1))
-            back, fc = o[:, : self.L], o[:, self.L:]
-            resid = resid.clone()
-            resid[:, :, 0] = resid[:, :, 0] - back          # backcast on the WTI return channel
-            out = out + fc
-        return out
-
-
 def build_sequence(kind: str, L: int, F: int, n_out: int, params: dict) -> nn.Module:
-    if kind == "gru":
-        m = RNNForecaster(F, cell="gru", hidden_size=params.get("hidden", 64), num_layers=2, dropout=0.2)
-        m.head = nn.Sequential(nn.Dropout(0.2), nn.Linear(params.get("hidden", 64), n_out))
-        return m
-    cls = {"dlinear": DLinear, "tcn": TCN, "patchtst": PatchTST, "nhits": NHiTS}[kind]
-    return cls(L, F, n_out, **{k: v for k, v in params.items() if k not in ("multitask", "zero_mean")})
+    if kind != "gru":
+        raise ValueError(f"unknown sequence model {kind!r}")
+    m = RNNForecaster(F, cell="gru", hidden_size=params.get("hidden", 64), num_layers=2, dropout=0.2)
+    m.head = nn.Sequential(nn.Dropout(0.2), nn.Linear(params.get("hidden", 64), n_out))
+    return m
 
 
 class TensorBatches:

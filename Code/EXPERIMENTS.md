@@ -1,0 +1,104 @@
+# Experiment tracker (WTI forecasting vs the random walk)
+
+One line per candidate, including every failure, so nothing is re-run by accident and nothing is
+reported selectively. Methodology and conclusions: [`README_research.md`](README_research.md).
+
+* Pipeline: `30_forecast_lab.py` + `lab_config.yaml` + `oilfc/lab/`. Full search code (all
+  rejected implementations): commit `85444fc`. Earlier experiments (GDELT, combination): commit `cd1f1f0`.
+* Metric: rel = 1 - RMSE / RMSE_RW on prices, by horizon (1, 5, 20 trading days). Decision on
+  **validation 2012-2022 only** (11 rolling annual refits): < 0 reject, 0-1% insufficient, 1-3%
+  investigate if better than the RW in most years, 3-5% retain, > 5% strong.
+* CW = Clark-West p vs the RW (one-sided, raw). Holm over all 114 validation tests: no candidate
+  is significant after correction (smallest adjusted p = 0.15, ridge_basis_roll8 at h = 5).
+
+## Protocol versions
+
+| Version | Change | Evidence (validation, rel at h = 20) | Status |
+|---|---|---|---|
+| v1 | models estimate a drift (target mean) | AR(1) -0.99%, ridge_technical -3.53%, ridge_curveonly +0.97% | superseded |
+| v2 | **no drift** (zero-mean target, the RW-without-drift restriction) + inputs clipped at ±5 training SD | AR(1) -0.03%, ridge_technical -1.96%, ridge_curveonly +1.81%; better for all 4 pairs tested (v1 table: `results/lab/tables/search_val_scores_protocol_v1.csv`) | current |
+
+## Validation search, protocol v2 (38 candidates; `results/lab/tables/search_val_scores.csv`)
+
+| # | Candidate | Information / model | rel h1 | rel h5 | rel h20 | years better (h20) | CW h20 | Decision |
+|---|---|---|---|---|---|---|---|---|
+| 1 | ridge_basis_curve | basis + EIA curve, ridge | -0.02 | 0.53 | **1.86** | 9/11 | 0.008 | investigate; validation only (EIA curve ends 2024-04) |
+| 2 | ridge_curveonly | EIA curve (slopes, basis), ridge | -0.00 | 0.68 | **1.76** | 10/11 | 0.007 | investigate; validation only |
+| 3 | ridge_curve | curve + technical | -0.06 | 0.06 | 1.52 | 6/11 | 0.006 | technical inputs add noise |
+| 4 | ridge_basis_smooth | 5-day mean basis | 0.11 | 0.50 | 1.49 | 10/11 | 0.010 | **held-out family** |
+| 5 | ridge_basis_roll8 | basis, 8-year rolling window | 0.15 | 0.59 | 1.38 | 8/11 | 0.002 | **held-out PRIMARY** (best mean over horizons) |
+| 6 | ridge_basis | front futures vs spot basis (Yahoo CL=F) | 0.14 | 0.58 | 1.04 | 8/11 | 0.003 | **held-out family** |
+| 7 | futures_forecast | futures price as forecast, no fitting | -3.86 | 0.71 | 0.88 | 9/11 | 0.004 | **held-out family** (literature benchmark) |
+| 8 | gru_basis | GRU on returns + basis | -0.36 | -0.98 | 0.86 | 9/11 | 0.025 | nonlinearity adds nothing |
+| 9 | xgb_all | XGB, all groups | -0.14 | -0.70 | 0.33 | 7/11 | 0.140 | insufficient |
+| 10 | ar1 | AR(1) | -0.03 | 0.08 | -0.03 | 4/11 | 0.869 | benchmark |
+| 11 | xgb_technical | XGB, technical | -0.04 | -0.07 | -0.20 | 5/11 | 0.119 | benchmark |
+| 12 | xgb_basis | XGB, basis + technical | -0.01 | 0.13 | -0.45 | 7/11 | 0.249 | reject |
+| 13 | xgb_wavelet | XGB, causal a-trous Haar wavelet | -0.05 | -0.06 | -0.55 | 5/11 | 0.220 | reject |
+| 14 | xgb_curve | XGB, curve + technical | 0.05 | 0.22 | -0.56 | 5/11 | 0.401 | reject |
+| 15 | xgb_market | XGB, cross-asset | -0.00 | -1.04 | -0.66 | 6/11 | 0.624 | reject |
+| 16 | xgb_fundamentals | XGB, inventories + IGREA | -0.08 | -0.17 | -0.92 | 6/11 | 0.306 | reject |
+| 17 | xgb_vmd | XGB, windowed VMD | -0.35 | -0.38 | -1.21 | 4/11 | 0.751 | reject |
+| 18 | ridge_basis_technical | basis + technical | -0.04 | -0.82 | -1.77 | 4/11 | 0.354 | reject |
+| 19 | tcn_price | TCN | -0.37 | -1.26 | -1.89 | 4/11 | 0.840 | reject |
+| 20 | ridge_technical | momentum, volatility, drawdown | -0.19 | -0.74 | -1.92 | 3/11 | 0.752 | reject |
+| 21 | ridge_wavelet | wavelet | -0.23 | -0.87 | -2.14 | 4/11 | 0.773 | reject |
+| 22 | ridge_vmd | VMD | -0.21 | -0.98 | -2.15 | 3/11 | 0.770 | reject |
+| 23 | dlinear_price | DLinear | -0.69 | -1.38 | -2.19 | 4/11 | 0.706 | reject |
+| 24 | ridge_emd | windowed EMD | -0.32 | -0.72 | -2.68 | 2/11 | 0.851 | reject |
+| 25 | gru_price | GRU, team architecture | 0.08 | 0.14 | -2.72 | 3/11 | 0.661 | benchmark |
+| 26 | patchtst_price | PatchTST | -1.82 | -2.89 | -2.80 | 1/11 | 0.008 | reject |
+| 27 | ridge_sentiment | SF Fed news sentiment | -0.27 | -1.24 | -2.96 | 3/11 | 0.880 | reject |
+| 28 | gru_wavelet | wavelet-GRU hybrid | -0.34 | -1.87 | -3.03 | 4/11 | 0.555 | reject |
+| 29 | nhits_price | N-HiTS | -1.74 | -2.36 | -5.10 | 3/11 | 0.897 | reject |
+| 30 | ridge_fundamentals | inventories (change, seasonal gap, surprise), IGREA | -0.30 | -1.51 | -6.21 | 1/11 | 0.707 | reject |
+| 31 | ridge_market | Brent spread, cracks, DXY, S&P, XLE, VIX, rates, CAD, NOK | -1.27 | -6.50 | -6.94 | 4/11 | 0.750 | reject |
+| 32 | gru_multitask | GRU, returns + direction + volatility heads | -1.64 | -6.65 | -12.31 | 2/11 | 0.970 | reject |
+| 33 | gru_vmd | VMD-GRU hybrid | -2.20 | -8.58 | -12.49 | 4/11 | 0.767 | reject |
+| 34 | ridge_all | all groups | -1.55 | -8.01 | -12.98 | 1/11 | 0.791 | reject |
+| 35 | tcn_market | TCN + cross-asset | -5.44 | -6.72 | -16.07 | 3/11 | 0.974 | reject |
+| 36 | patchtst_market | PatchTST + cross-asset + RevIN | -12.84 | -19.16 | -19.96 | 1/11 | 0.768 | reject |
+| 37 | gru_market | GRU + cross-asset | -1.87 | -10.87 | -25.00 | 3/11 | 0.957 | reject |
+| 38 | nhits_market | N-HiTS + cross-asset | -3.24 | -15.61 | -34.31 | 3/11 | 0.875 | reject |
+
+Checks on the term-structure signal (validation): not a contract-roll artifact (gain is larger on origins
+more than 3 days from expiry); not stale spot data (futures returns do not lead spot returns, corr -0.07);
+coefficient positive in all 15 refits 2012-2026.
+
+## Held-out evaluation of the fixed family (pre-registered; `results/lab/tables/`)
+
+Family: ridge_basis_roll8 (primary), ridge_basis, ridge_basis_smooth, futures_forecast. Holm over 12 tests.
+Pre-registration hashes: the 2004-2011 file matches commit `85444fc` exactly. The 2023-2026 file matches it
+for all model, protocol and evaluation code; config and script differ only by the later early-period additions.
+
+| Period | Status | Primary rel h1 / h5 / h20 | CW p (Holm) h1 / h5 / h20 |
+|---|---|---|---|
+| 2004-2011 | never evaluated by any experiment | +0.59% / +0.82% / +0.36% (7, 7, 8 of 8 years) | **0.013 / 0.013** / 0.20 |
+| 2023-2026 | examined in earlier experiments | +0.05% / +0.04% / +3.23% | 0.63 / 0.63 / 0.57 |
+| 2023-2025 | examined | +0.03% / -1.32% / +0.31% | 1.0 / 1.0 / 0.89 |
+| 2026 | examined | +0.06% / +0.86% / +4.47% | 0.98 / 0.98 / 0.98 |
+
+Post-hoc (chosen after seeing results): Stouffer combination of 2004-2011 and 2023-2026, Holm over 12:
+p = 0.010 / 0.008 / 0.046 for the primary (`heldout_combined_posthoc.csv`).
+
+## Earlier experiments (before the lab), all rejected
+
+| Experiment | Setup | Result vs RW | Where |
+|---|---|---|---|
+| Team LSTM/GRU grid (price only, all features, SHAP-selected) | test 2022-2025 | best: GRU price-only h=1 +0.26% RMSE (not significant); all-features models up to -34% at h=20 | `results/tables/final_comparison.md` |
+| Chronos-2 priors for the LSTM (issue #10) | test 2022-25, 2026 | no design beats the RW; one 2026 win not significant | `README_issue10.md` |
+| GDELT news attention (volume, share) + GRU / Ridge / XGB | train 2017-21, test 2023-25 | GRU + news significantly worse at h=20 (Holm p 0.003); XGB = RW | commit `cd1f1f0`, `README_gdelt.md` |
+| GDELT tone (sentiment) GRU | pre-registered | **not run**: GDELT API returns HTTP 429 to this server | commit `cd1f1f0`; raw volume data kept in `data/gdelt/raw/` |
+| Adaptive combination (constrained weights anchored to RW, inverse-MSE) + oil-fundamentals ridge | 2023-26 | combination significantly worse at h=5 (Holm p 0.017) | commit `cd1f1f0`, `README_hybrid.md` |
+
+Restore any of them with `git checkout cd1f1f0 -- <path>` (or `85444fc` for the lab's rejected models).
+
+## Considered, not run
+
+| Approach | Reason |
+|---|---|
+| CEEMDAN / EEMD | EMD and VMD (windowed, leakage-free) showed no signal; CEEMDAN costs ~100x EMD per origin |
+| Temporal Fusion Transformer | PatchTST, N-HiTS, TCN, GRU all failed; TFT's strengths (known future covariates, interpretability) do not apply, and no covariate carried signal |
+| CP-AdaRNN / AdaRNN | evidence is monthly and one paper; distribution shift handled by annual refits, an 8-year rolling window and RevIN (tested) |
+| Monthly-average targets | averaging makes prices predictable by construction (Working 1960); 20-day horizon and month-end non-overlapping origins used instead |
+| Full futures curve 2024-2026 | free sources end 2024-04 (EIA); needs a paid data source |

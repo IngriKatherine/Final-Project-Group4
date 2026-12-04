@@ -22,7 +22,7 @@ from ..train import predict, train_model
 from ..utils import set_seed
 from .models import CLIP_SD, TensorBatches, build_sequence, fit_tabular
 
-SEQUENCE_MODELS = {"gru", "dlinear", "tcn", "patchtst", "nhits"}
+SEQUENCE_MODELS = {"gru"}
 INTERP_EXCLUSION_ROWS = 31
 
 
@@ -92,17 +92,12 @@ def run_sequence(cfg, store, name, cand, years, device) -> pd.DataFrame:
     p, L, H = cfg["protocol"], cfg["protocol"]["lookback"], cfg["protocol"]["horizons"]
     hmax = max(H)
     params = cand.get("params", {})
-    multitask = params.get("multitask", False)
     cols = feature_list(cfg, cand)
     F = store[cols].values.astype(np.float64)
     tgt = target_frame(store, H)
     start = pd.Timestamp(p["train_start"])
     idx_ok = np.arange(len(store)) >= L - 1 + store.index.searchsorted(start - pd.Timedelta(days=120))
     Y_all = np.column_stack([tgt[h]["y"] for h in H])
-    if multitask:
-        r = np.log(store["WTI"]).diff()
-        rv_next = np.log(r.rolling(hmax).std().shift(-hmax)).values          # vol of t+1 .. t+hmax
-        Y_all = np.column_stack([Y_all, (Y_all > 0).astype(float), rv_next])
     out = []
     for Y in years:
         tr, va, _ = _rows(store, tgt, hmax, idx_ok, Y, start)
@@ -114,10 +109,7 @@ def run_sequence(cfg, store, name, cand, years, device) -> pd.DataFrame:
         Z = np.clip(np.nan_to_num((F - mu) / sd), -CLIP_SD, CLIP_SD).astype(np.float32)
         ym, ys = Y_all[tr].mean(0), Y_all[tr].std(0) + 1e-12
         if params.get("zero_mean"):
-            ym[: len(H)] = 0.0                                              # returns: no drift (RW anchor)
-        if multitask:
-            nH = len(H)
-            ym[nH: 2 * nH], ys[nH: 2 * nH] = 0.0, 1.0                    # directions stay 0/1
+            ym[:] = 0.0                                                     # no drift (RW anchor)
         Ys = ((Y_all - ym) / ys).astype(np.float32)
         win = lambda rows: np.stack([Z[i - L + 1: i + 1] for i in np.flatnonzero(rows)])
         ev_any = np.zeros(len(store), bool)

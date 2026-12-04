@@ -1,5 +1,0 @@
-gru_price_only_* and arima_* prediction files are copied unchanged from results/gdelt/predictions/
-(run 2026-12-04). They do not use GDELT, and the samples, splits and settings are identical in both
-experiments. The scaler fix in oilfc/gdelt.py (NaN-aware fit) does not affect them, because their
-only input (r_wti) has no missing values. Everything else in this folder comes from
-26_gdelt_gru.py --config gdelt_attention_config.yaml.

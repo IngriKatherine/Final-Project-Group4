@@ -14,4 +14,6 @@ requests>=2.31
 pyyaml>=6.0
 matplotlib>=3.8
 tabulate>=0.9          # pandas.DataFrame.to_markdown
+xgboost>=2.0           # 30_forecast_lab.py (xgb benchmark)
+xlrd>=2.0              # 30_forecast_lab.py (EIA .xls files)
 # pmdarima>=2.0        # optional: automatic ARIMA order search (baselines.auto: true)

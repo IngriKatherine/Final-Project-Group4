@@ -1,49 +1,32 @@
 # =============================================================================
 # Forecasting lab: one pipeline for every candidate approach (30_forecast_lab.py)
 # Variations are entries under `candidates`, never new scripts.
-# Results and decisions are logged in EXPERIMENTS.md; methodology in README_research.md.
+# Active candidates only. The full search (38 candidates, all rejected configurations and their
+# scores) is recorded in EXPERIMENTS.md and results/lab/tables/search_*.csv; its code is commit 85444fc.
 # =============================================================================
 
 paths:
-  raw_dir: data/lab/raw
+  raw_dir: data/lab/raw       # raw files also hold series of rejected candidates (kept unchanged)
   processed_dir: data/lab/processed
   results_dir: results/lab
-  sentiment_file: data/alt_news/frbsf_daily_news_sentiment_2026-12-04.xlsx
 
 data:
   start: "1990-01-01"
-  fred:                       # daily unless noted
+  fred:
     WTI: DCOILWTICO           # target and trading calendar (EIA Cushing spot)
-    BRENT: DCOILBRENTEU
-    HEATOIL: DHOILNYH         # USD/gal
-    GASOLINE: DGASNYH         # USD/gal
-    UST10Y: DGS10
-    TB3M: DTB3
-    CAD: DEXCAUS              # CAD per USD, noon ET
-    NOK: DEXNOUS              # NOK per USD, noon ET
-    IGREA: IGREA              # monthly, Kilian global real economic activity
   yahoo:
-    DXY: "DX-Y.NYB"
-    VIX: "^VIX"
-    SP500: "^GSPC"
-    XLE: "XLE"                # from 1998-12
     CL1Y: "CL=F"              # NYMEX WTI front month (from 2000-08); matches EIA RCLC1 (basis corr 0.997)
   eia:                        # https://www.eia.gov/dnav/pet/hist_xls/<id>.xls
-    CL1: RCLC1d               # NYMEX WTI futures, contracts 1-4 (end 2024-04-05)
+    CL1: RCLC1d               # NYMEX WTI futures contracts 1, 2, 4 (EIA stopped publishing 2024-04-05)
     CL2: RCLC2d
-    CL3: RCLC3d
     CL4: RCLC4d
-    STOCKS: WCESTUS1w         # weekly commercial crude stocks ex SPR
 
 timing:
-  market_lag_rows: 1          # every non-WTI daily series: value of day t-1 at row t
-  stocks_usable_after_days: 6 # week ending Friday W -> W+6, then the 1-row lag (release Wed 10:30 ET)
-  igrea_usable_after_months: 3   # month M usable from the 1st of M+3 (published ~2 months later)
-  sentiment_lag_days: 7       # SF Fed index is updated weekly
+  market_lag_rows: 1          # futures: settlement of day t-1 at row t
   staleness_rows: 10          # older values are treated as missing
 
 protocol:
-  zero_mean: true             # no drift in any model (A2: better for every model tested; EXPERIMENTS.md)
+  zero_mean: true             # no drift in any model (better for every model tested; EXPERIMENTS.md)
   train_start: "2000-01-01"   # first target date used for training
   val_years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022]   # selection only
   final_years: [2023, 2024, 2025, 2026]   # EXAMINED in earlier experiments: not untouched
@@ -53,7 +36,7 @@ protocol:
   # refit for evaluation year Y: train on targets <= end of Y-2, inner validation (early stopping,
   # alpha) on targets in Y-1, forecast origins whose target falls in Y
   horizons: [1, 5, 20]
-  lookback: 60                # window length for sequence models
+  lookback: 60                # window length for the GRU
   thresholds: [0.0, 0.01, 0.03, 0.05]   # relative RMSE improvement vs RW on validation
 
 training:                     # passed to oilfc.train.train_model
@@ -65,8 +48,8 @@ training:                     # passed to oilfc.train.train_model
   loss: mse
   grad_clip: 1.0
 
-# Final evaluation on the EXAMINED 2023-2026 period, fixed before it was run (hash in
-# results/lab/tables/final_preregistration.txt). Holm family = primary + secondary, 3 horizons each.
+# Held-out evaluation, fixed before it was run (hashes in results/lab/tables/*_preregistration.txt).
+# Holm family = primary + secondary, 3 horizons each.
 final:
   primary: ridge_basis_roll8        # highest mean validation gain over the 3 horizons (deployable)
   secondary: [ridge_basis, ridge_basis_smooth, futures_forecast]
@@ -74,61 +57,21 @@ final:
   benchmarks: [ar1, gru_price, xgb_technical]   # + the random walk; gru_price with seeds 0, 1, 2
 
 feature_groups:
-  price: [r1]                                   # the WTI return only (sequence models see the window)
+  price: [r1]
   technical: [r1, r5, r20, mom60, mom120, mom250, rv20, rv60, z_ma50, dd250]
-  market: [brent_wti, crack_ho, crack_gas, r_dxy, r_sp500, r_xle, d_vix, log_vix, d_ust10y, term_spread, r_cad, r_nok]
-  curve: [slope12, slope14, d_slope14_5, basis_spot]      # EIA futures, ends 2024-04 (validation only)
+  curve: [slope12, slope14, d_slope14_5, basis_spot]      # EIA futures, ends 2024-04
   basis: [basis_y]                                        # front futures vs spot, Yahoo, to 2026
   basis_smooth: [basis_y_ma5]
-  fundamentals: [inv_chg4, inv_gap, inv_surprise, igrea]
-  sentiment: [news_sent, d_news_sent5]
-  wavelet: [wd1, wd2, wd3, wd4, wd5, wa5_gap]
-  vmd: [vmd1, vmd2, vmd3, vmd4, vmd5, dvmd1, dvmd2, dvmd3]
-  emd: [emd1, emd2, emd3, emd_res_gap]
 
-# Each candidate: model + feature groups (+ model params). Status lives in EXPERIMENTS.md.
 candidates:
   # --- benchmarks ------------------------------------------------------------
   ar1:                {model: ridge, groups: [price], params: {alphas: [0.0]}}
-  # --- phase A: linear / tree screening of information sets ------------------
-  ridge_technical:    {model: ridge, groups: [technical]}
-  ridge_market:       {model: ridge, groups: [technical, market]}
-  ridge_curve:        {model: ridge, groups: [technical, curve]}
-  ridge_fundamentals: {model: ridge, groups: [technical, fundamentals]}
-  ridge_sentiment:    {model: ridge, groups: [technical, sentiment]}
-  ridge_wavelet:      {model: ridge, groups: [technical, wavelet]}
-  ridge_vmd:          {model: ridge, groups: [technical, vmd]}
-  ridge_emd:          {model: ridge, groups: [technical, emd]}
-  ridge_all:          {model: ridge, groups: [technical, market, fundamentals, sentiment, wavelet]}
   xgb_technical:      {model: xgb, groups: [technical]}
-  xgb_market:         {model: xgb, groups: [technical, market]}
-  xgb_curve:          {model: xgb, groups: [technical, curve]}
-  xgb_fundamentals:   {model: xgb, groups: [technical, fundamentals]}
-  xgb_wavelet:        {model: xgb, groups: [technical, wavelet]}
-  xgb_vmd:            {model: xgb, groups: [technical, vmd]}
-  xgb_all:            {model: xgb, groups: [technical, market, fundamentals, sentiment, wavelet]}
-  # --- phase A2 (zero-mean variants) folded into protocol.zero_mean; evidence in EXPERIMENTS.md
-  ridge_curveonly:    {model: ridge, groups: [curve]}
-  # --- phase A3: deployable term-structure signal (front futures vs spot, to 2026) ------
-  ridge_basis:        {model: ridge, groups: [basis]}
-  ridge_basis_technical: {model: ridge, groups: [basis, technical]}
-  xgb_basis:          {model: xgb, groups: [basis, technical]}
-  futures_forecast:   {model: futures, groups: [basis]}                # literature benchmark, no fitting
-  # --- phase C: refinements of the term-structure signal ---------------------
-  ridge_basis_smooth: {model: ridge, groups: [basis_smooth]}
-  ridge_basis_roll8:  {model: ridge, groups: [basis], params: {train_years: 8}}
-  ridge_basis_curve:  {model: ridge, groups: [basis, curve]}          # EIA curve: validation only
-  gru_basis:          {model: gru, groups: [price, basis], seeds: [0]}
-  # --- phase B: sequence models (one network, all three horizons) ------------
   gru_price:          {model: gru, groups: [price], seeds: [0]}            # team architecture
-  gru_market:         {model: gru, groups: [price, market], seeds: [0]}
-  gru_wavelet:        {model: gru, groups: [price, wavelet], seeds: [0]}   # wavelet-GRU hybrid
-  gru_vmd:            {model: gru, groups: [price, vmd], seeds: [0]}       # VMD-GRU hybrid
-  gru_multitask:      {model: gru, groups: [price, market], seeds: [0], params: {multitask: true}}
-  dlinear_price:      {model: dlinear, groups: [price], seeds: [0]}
-  tcn_price:          {model: tcn, groups: [price], seeds: [0]}
-  tcn_market:         {model: tcn, groups: [price, market], seeds: [0]}
-  patchtst_price:     {model: patchtst, groups: [price], seeds: [0]}
-  patchtst_market:    {model: patchtst, groups: [price, market], seeds: [0], params: {revin: true}}
-  nhits_price:        {model: nhits, groups: [price], seeds: [0]}
-  nhits_market:       {model: nhits, groups: [price, market], seeds: [0]}
+  futures_forecast:   {model: futures, groups: [basis]}                    # Alquist & Kilian (2010), no fitting
+  # --- term structure (the only information set retained) ---------------------
+  ridge_basis:        {model: ridge, groups: [basis]}
+  ridge_basis_smooth: {model: ridge, groups: [basis_smooth]}
+  ridge_basis_roll8:  {model: ridge, groups: [basis], params: {train_years: 8}}   # PRIMARY
+  ridge_curveonly:    {model: ridge, groups: [curve]}                      # validation evidence; EIA ends 2024-04
+  ridge_basis_curve:  {model: ridge, groups: [basis, curve]}               # validation evidence only

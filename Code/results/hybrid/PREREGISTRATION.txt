@@ -1,4 +1,0 @@
-written 2026-12-04T08:28:20+00:00 before the first combination
-19dc163434c30da6daa0c6ea657a1f07093ebabfeb14125a0ac563d498e2efa8  hybrid_config.yaml
-9335b3017d48e8b6961f5f497217fad448261cfe9f4565e42c72ecc5518f6b08  27_hybrid_combination.py
-1728f0f708544fe0a6d7ba42a630f57d7c1f2781e679e589133185dc37e4cae0  oilfc/hybrid.py
