@@ -41,6 +41,10 @@ python -m data_collection.build_charts        # chart images  -> Data/charts/wti
 # 2. main model
 python -m main_model.train                    # -> Code/results/main_model.pt, training curves
 python -m main_model.test                     # -> Code/results/test_metrics.csv, test forecasts
+
+# 3. futures-basis benchmarks (economic LSTM, basis ridge) vs the main model and the random walk
+python -m futures_basis.run                   # -> Code/results/futures_basis/
+python -m pytest tests -q                     # leakage and reproducibility tests
 ```
 
 Every setting (lookbacks, layer sizes, optimizer, learning rate, performance index) is in
@@ -75,6 +79,8 @@ Final-Project-Group4/
 │   │   ├── test.py                 ← evaluate on 2026
 │   │   ├── model.py                ← dual-memory LSTM + chart embedding
 │   │   └── data.py                 ← inputs, targets, scaling, metrics
+│   ├── futures_basis/              ← benchmarks with the futures basis: economic LSTM + ridge (README.md)
+│   ├── tests/                      ← leakage and reproducibility tests
 │   ├── input_models/               ← models that turn images into inputs
 │   │   ├── charts/                 ← chart drawing + CNN encoder
 │   │   └── satellite/              ← Sentinel-2 ship detector → Hormuz supply series

@@ -17,4 +17,7 @@ shapely>=2.0
 pystac>=1.9
 pystac-client>=0.7     # Earth Search STAC API
 pillow>=10.0
-scipy>=1.11
+scipy>=1.11            # also futures_basis tests (Clark-West, Diebold-Mariano)
+
+# Tests (Code/tests)
+pytest>=8.0
