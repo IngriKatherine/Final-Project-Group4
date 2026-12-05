@@ -111,3 +111,27 @@ training:
   #   dir_acc   share of correctly predicted up/down moves (higher is better)
   performance_index: rmse_usd
   num_workers: 0
+
+# -----------------------------------------------------------------------------
+# Futures-basis benchmarks (futures_basis/): economic LSTM and basis ridge
+# Same data, split, horizons and performance index as the main model. See futures_basis/README.md.
+# -----------------------------------------------------------------------------
+futures_basis:
+  futures_lag_days: 1       # futures close of day t-1 enters row t (basis = log F - log S, both at t-1)
+  clip_sd: 5.0              # standardised inputs clipped (the April 2020 basis outlier)
+
+  ridge:                    # drift-free one-feature ridge on the basis, one fit per horizon
+    train_years: 8          # rolling window: the last 8 training years (2017-2024)
+    alphas: [0.1, 1.0, 10.0, 100.0, 1000.0]   # chosen on validation (2025), like the main model's best epoch
+
+  lstm:                     # economic LSTM: daily returns + basis -> 1/5/20-day returns (one network)
+    lookback: 60
+    hidden_size: 64
+    num_layers: 2
+    dropout: 0.2
+    batch_size: 256
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    max_epochs: 150
+    patience: 15            # best epoch by training.performance_index on validation, as main_model.train
+    seeds: [0, 1, 2]        # forecasts averaged over seeds, as in results/chart_ablation

@@ -1,0 +1,117 @@
+{
+  "lstm_seeds": [
+    0,
+    1,
+    2
+  ],
+  "ridge": [
+    {
+      "feature": "basis",
+      "horizon": 1,
+      "n_train": 2086,
+      "train_from": "2017-01-02",
+      "train_to": "2024-12-30",
+      "alpha": 1000.0,
+      "coef_per_sd": 0.0014809140803815253,
+      "x_mean": -0.0009513038171159539,
+      "x_std": 0.0194858145650667
+    },
+    {
+      "feature": "basis",
+      "horizon": 5,
+      "n_train": 2082,
+      "train_from": "2017-01-02",
+      "train_to": "2024-12-24",
+      "alpha": 1000.0,
+      "coef_per_sd": 0.009660162099173288,
+      "x_mean": -0.0009328184491214312,
+      "x_std": 0.019499939166444807
+    },
+    {
+      "feature": "basis",
+      "horizon": 20,
+      "n_train": 2067,
+      "train_from": "2017-01-02",
+      "train_to": "2024-12-03",
+      "alpha": 1000.0,
+      "coef_per_sd": 0.012525231538916624,
+      "x_mean": -0.0009052706785594428,
+      "x_std": 0.01956461157209517
+    },
+    {
+      "feature": "basis_ma5",
+      "horizon": 1,
+      "n_train": 2086,
+      "train_from": "2017-01-02",
+      "train_to": "2024-12-30",
+      "alpha": 1000.0,
+      "coef_per_sd": 0.0026699400656804923,
+      "x_mean": -0.0009355850273788203,
+      "x_std": 0.014360178169284834
+    },
+    {
+      "feature": "basis_ma5",
+      "horizon": 5,
+      "n_train": 2082,
+      "train_from": "2017-01-02",
+      "train_to": "2024-12-24",
+      "alpha": 1000.0,
+      "coef_per_sd": 0.011656188593693599,
+      "x_mean": -0.0009237339081650594,
+      "x_std": 0.014371234401753669
+    },
+    {
+      "feature": "basis_ma5",
+      "horizon": 20,
+      "n_train": 2067,
+      "train_from": "2017-01-02",
+      "train_to": "2024-12-03",
+      "alpha": 1000.0,
+      "coef_per_sd": 0.016355512244152895,
+      "x_mean": -0.0008956075648247459,
+      "x_std": 0.014418785203953895
+    }
+  ],
+  "lstm": {
+    "lstm_returns": [
+      {
+        "seed": 0,
+        "best_epoch": 1,
+        "epochs_run": 16,
+        "val_score": 2.8101348776403063
+      },
+      {
+        "seed": 1,
+        "best_epoch": 7,
+        "epochs_run": 22,
+        "val_score": 2.768551352381685
+      },
+      {
+        "seed": 2,
+        "best_epoch": 12,
+        "epochs_run": 27,
+        "val_score": 2.8006962334357275
+      }
+    ],
+    "lstm_basis": [
+      {
+        "seed": 0,
+        "best_epoch": 27,
+        "epochs_run": 42,
+        "val_score": 2.744781864312113
+      },
+      {
+        "seed": 1,
+        "best_epoch": 21,
+        "epochs_run": 36,
+        "val_score": 2.7684068378949753
+      },
+      {
+        "seed": 2,
+        "best_epoch": 16,
+        "epochs_run": 31,
+        "val_score": 2.7478132214173527
+      }
+    ]
+  }
+}
