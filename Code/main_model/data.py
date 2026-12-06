@@ -13,6 +13,15 @@ Three inputs per origin t
   x_long   (long_lookback, n_long)    WTI + FRED/Yahoo drivers, as log returns (differences for rates)
   x_short  (short_lookback, n_short)  WTI log return + Hormuz supply levels from the satellite images
   chart    (H, W)                     the latest WTI chart image (ending at most max_stale_days before t)
+
+Optional (model.short_memory.ohlcv_features: true): four daily numbers from WTI futures OHLCV, the
+information a chart is drawn from, added to x_short:
+  OHLC_RANGE      (high - low) / close              intraday volatility
+  OHLC_CLOSE_LOC  (close - low) / (high - low)      where the close sits in the day's range
+  OHLC_GAP        log(open / previous close)        overnight gap
+  OHLC_VOL_CHG    log(volume / 20-day mean volume)  unusual trading activity
+Values that cannot be computed (non-positive prices in April 2020, missing volume) are set to the
+training mean, and standardised values are clipped to +-5.
 """
 from __future__ import annotations
 
@@ -29,6 +38,7 @@ RATE_COLUMNS = {"UST10Y", "UST2Y", "FEDFUNDS", "BREAKEVEN10Y"}         # can be 
 SUPPLY_COLUMNS = ["HZ_SAT_FLOW_MBD", "HZ_SAT_ANCHOR_MBBL", "HZ_SAT_LARGE_N", "HZ_OBS_AGE_D", "HZ_AIS_FLOW_MBD"]
 AVAILABLE_FLAG = "HZ_SAT_AVAILABLE"
 SPLITS = ("train", "val", "test")
+OHLCV_COLUMNS = ["OHLC_RANGE", "OHLC_CLOSE_LOC", "OHLC_GAP", "OHLC_VOL_CHG"]
 
 
 @dataclass
@@ -68,6 +78,25 @@ def load_charts(cfg: dict) -> tuple[np.ndarray, pd.DatetimeIndex]:
     return z["images"], pd.DatetimeIndex(z["dates"].astype("datetime64[ns]"))
 
 
+def ohlcv_features(cfg: dict, dates: pd.DatetimeIndex) -> pd.DataFrame:
+    """The four OHLCV features on the levels calendar (latest futures day at most max_stale_days old)."""
+    from input_models.charts.imaging import clean_ohlcv
+
+    o = clean_ohlcv(pd.read_csv(path(cfg, "yahoo_dir", "ohlcv_WTI.csv"), index_col=0, parse_dates=True), verbose=False)
+    pos = (o[["Open", "High", "Low", "Close"]] > 0).all(axis=1) & (o["Close"].shift(1) > 0)
+    rng = o["High"] - o["Low"]
+    f = pd.DataFrame({
+        "OHLC_RANGE": (rng / o["Close"]).where(pos),
+        "OHLC_CLOSE_LOC": ((o["Close"] - o["Low"]) / rng.where(rng > 0)).fillna(0.5),
+        "OHLC_GAP": np.log(o["Open"] / o["Close"].shift(1)).where(pos),
+        "OHLC_VOL_CHG": np.log(o["Volume"] / o["Volume"].rolling(20, min_periods=5).mean()),
+    }, index=o.index).replace([np.inf, -np.inf], np.nan)
+    m = pd.merge_asof(pd.DataFrame({"d": dates.astype("datetime64[ns]")}),
+                      f.reset_index().rename(columns={f.index.name or "index": "d"}).astype({"d": "datetime64[ns]"}),
+                      on="d", direction="backward", tolerance=pd.Timedelta(days=cfg["charts"]["max_stale_days"]))
+    return m.set_index(dates)[OHLCV_COLUMNS]
+
+
 def _block(dates: pd.DatetimeIndex, cfg: dict) -> np.ndarray:
     tr, va = pd.Timestamp(cfg["split"]["train_end"]), pd.Timestamp(cfg["split"]["val_end"])
     return np.select([dates <= tr, dates <= va], [0, 1], 2)
@@ -90,6 +119,9 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     long = pd.DataFrame({c: levels[c].diff() if c in RATE_COLUMNS else np.log(levels[c]).diff()
                          for c in market_cols}, index=levels.index)
     short = pd.concat([long[[target]].add_suffix("_RET"), levels[SUPPLY_COLUMNS + [AVAILABLE_FLAG]]], axis=1)
+    use_ohlcv = cfg["model"]["short_memory"].get("ohlcv_features", False)
+    if use_ohlcv:
+        short = pd.concat([short, ohlcv_features(cfg, levels.index)], axis=1)
     long, short, levels = long.iloc[1:], short.iloc[1:], levels.iloc[1:]
     dates = levels.index
     block = _block(dates, cfg)
@@ -126,6 +158,9 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     st = {k: np.asarray(v, float) for k, v in stats.items()}
     x_long = ((long.to_numpy(float) - st["long_mean"]) / st["long_std"]).astype(np.float32)
     x_short = ((short.to_numpy(float) - st["short_mean"]) / st["short_std"]).astype(np.float32)
+    if use_ohlcv:                                   # missing -> training mean (0), extremes clipped
+        k = [short.columns.get_loc(c) for c in OHLCV_COLUMNS]
+        x_short[:, k] = np.clip(np.nan_to_num(x_short[:, k], nan=0.0), -5, 5)
     y = ((y_raw - st["y_mean"]) / st["y_std"]).astype(np.float32)
 
     # --- chart images: latest chart ending on or before the origin --------------------------
