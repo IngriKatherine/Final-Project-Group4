@@ -9,6 +9,11 @@ The long branch carries the slow macro-financial relationships (the ARIMAX-type 
 short branch the recent price path and the physical supply seen from space, and the chart
 embedding adds the visual price pattern as extra neurons in the fusion layer. Everything is
 trained together, end to end, by backpropagation.
+
+`model.chart.enabled: false` drops the chart branch (no encoder, no embedding neurons), so
+main_model/chart_ablation.py can test whether the chart adds anything. Default: enabled.
+`model.long_memory.type: tdnn` replaces the long-memory LSTM by a time-delay neural network
+(TDNNEncoder below) with the same output size, so the rest of the model is unchanged. Default: lstm.
 """
 from __future__ import annotations
 
@@ -19,25 +24,66 @@ from torch import nn
 from input_models.charts.chart_cnn import ChartEncoder
 
 
+class TDNNEncoder(nn.Module):
+    """Time-delay neural network (Waibel et al., 1989): 1-D convolutions along the time axis.
+
+    Each layer combines every input with its values `dilation` days earlier and later in a fixed
+    pattern (the time delays). Dilations 1, 2, 4, ... double the reach per layer, so with kernel 3
+    and dilations up to 64 the last output sees 255 days: the whole 250-day window. Left padding
+    keeps it causal; the output at the last day goes through a dense layer to `hidden_size`
+    numbers, the same size as the LSTM's last hidden state it replaces.
+    """
+
+    def __init__(self, n_in: int, hidden_size: int, channels: int = 32, kernel_size: int = 3,
+                 dilations=(1, 2, 4, 8, 16, 32, 64), dropout: float = 0.2):
+        super().__init__()
+        layers, c = [], n_in
+        for d in dilations:
+            layers += [nn.ConstantPad1d(((kernel_size - 1) * d, 0), 0.0),
+                       nn.Conv1d(c, channels, kernel_size, dilation=d), nn.ReLU(), nn.Dropout(dropout)]
+            c = channels
+        self.net = nn.Sequential(*layers)
+        self.out = nn.Linear(channels, hidden_size)
+        self.receptive_field = 1 + (kernel_size - 1) * sum(dilations)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """x: (batch, time, features) -> (batch, hidden_size)"""
+        z = self.net(x.transpose(1, 2))                   # (batch, channels, time)
+        return torch.tanh(self.out(z[:, :, -1]))           # tanh: same range as an LSTM state
+
+
 class DualMemoryLSTM(nn.Module):
     def __init__(self, n_long: int, n_short: int, chart_shape: tuple[int, int], n_horizons: int, cfg: dict):
         super().__init__()
         m = cfg["model"]
         lm, sm, ch, fu = m["long_memory"], m["short_memory"], m["chart"], m["fusion"]
-        self.long = nn.LSTM(n_long, lm["hidden_size"], lm["num_layers"], batch_first=True,
-                            dropout=lm["dropout"] if lm["num_layers"] > 1 else 0.0)
+        self.long_type = lm.get("type", "lstm")
+        if self.long_type == "tdnn":
+            td = lm.get("tdnn", {})
+            self.long = TDNNEncoder(n_long, lm["hidden_size"], td.get("channels", 32), td.get("kernel_size", 3),
+                                    td.get("dilations", (1, 2, 4, 8, 16, 32, 64)), td.get("dropout", lm["dropout"]))
+        else:
+            self.long = nn.LSTM(n_long, lm["hidden_size"], lm["num_layers"], batch_first=True,
+                                dropout=lm["dropout"] if lm["num_layers"] > 1 else 0.0)
         self.short = nn.LSTM(n_short, sm["hidden_size"], sm["num_layers"], batch_first=True)
-        self.chart = ChartEncoder(*chart_shape, channels=ch["channels"],
-                                  embedding_dim=ch["embedding_dim"], dropout=ch["dropout"])
-        n_fused = lm["hidden_size"] + sm["hidden_size"] + ch["embedding_dim"]
+        self.use_chart = ch.get("enabled", True)
+        self.chart = ChartEncoder(*chart_shape, channels=ch["channels"], embedding_dim=ch["embedding_dim"],
+                                  dropout=ch["dropout"]) if self.use_chart else None
+        n_fused = lm["hidden_size"] + sm["hidden_size"] + (ch["embedding_dim"] if self.use_chart else 0)
         self.head = nn.Sequential(nn.Linear(n_fused, fu["hidden_size"]), nn.ReLU(),
                                   nn.Dropout(fu["dropout"]), nn.Linear(fu["hidden_size"], n_horizons))
 
     def forward(self, x_long, x_short, chart):
-        _, (h_long, _) = self.long(x_long)                # last hidden state of the top layer
+        if self.long_type == "tdnn":
+            e_long = self.long(x_long)
+        else:
+            _, (h_long, _) = self.long(x_long)            # last hidden state of the top layer
+            e_long = h_long[-1]
         _, (h_short, _) = self.short(x_short)
-        fused = torch.cat([h_long[-1], h_short[-1], self.chart(chart)], dim=1)
-        return self.head(fused)
+        parts = [e_long, h_short[-1]]
+        if self.use_chart:
+            parts.append(self.chart(chart))
+        return self.head(torch.cat(parts, dim=1))
 
 
 def build_model(data, cfg: dict) -> DualMemoryLSTM:
