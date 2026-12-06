@@ -1,0 +1,115 @@
+split,model,trends,label,horizon,rmse_usd,seed_rmse_std,vs_no_trends_pct
+val,rw,none,Random walk,1,1.2856375251811245,,0.0
+val,rw,none,Random walk,5,3.033426988881552,,0.0
+val,rw,none,Random walk,20,4.159509426867449,,0.0
+val,supply_level,none,"Growth model, supply inputs in levels | no Trends",1,1.2802459726739115,0.0057657180811520594,0.0
+val,supply_level,none,"Growth model, supply inputs in levels | no Trends",5,2.9696358553252136,0.03592106813622632,0.0
+val,supply_level,none,"Growth model, supply inputs in levels | no Trends",20,3.567921242015696,0.3770037745404402,0.0
+val,supply_level,tr2,"Growth model, supply inputs in levels | Trends, delay +2d",1,1.2822969305614969,0.004204389589828027,0.16020029989249895
+val,supply_level,tr2,"Growth model, supply inputs in levels | Trends, delay +2d",5,2.9657136734575262,0.030695689312915216,-0.13207618909416574
+val,supply_level,tr2,"Growth model, supply inputs in levels | Trends, delay +2d",20,3.680203579612246,0.04222787568248102,3.146995967128352
+val,supply_level,tr9,"Growth model, supply inputs in levels | Trends, delay +9d",1,1.2804232862915024,0.0031478598253017764,0.0138499648798307
+val,supply_level,tr9,"Growth model, supply inputs in levels | Trends, delay +9d",5,2.9754375222364837,0.013700594105385717,0.19536627364147297
+val,supply_level,tr9,"Growth model, supply inputs in levels | Trends, delay +9d",20,3.727304902745057,0.06372809770039974,4.467129454890029
+val,supply_level,tr16,"Growth model, supply inputs in levels | Trends, delay +16d",1,1.2828749319593065,0.0005238960734423129,0.20534798323983416
+val,supply_level,tr16,"Growth model, supply inputs in levels | Trends, delay +16d",5,3.000290890531582,0.016330420305581333,1.0322826332864077
+val,supply_level,tr16,"Growth model, supply inputs in levels | Trends, delay +16d",20,3.6986071368408875,0.07179470784601899,3.662802118114028
+val,supply_level,tr23,"Growth model, supply inputs in levels | Trends, delay +23d",1,1.2855302332039287,0.005513849138961554,0.41275353664893544
+val,supply_level,tr23,"Growth model, supply inputs in levels | Trends, delay +23d",5,3.017873107476562,0.018820595059759918,1.624349061682051
+val,supply_level,tr23,"Growth model, supply inputs in levels | Trends, delay +23d",20,3.6901784039693344,0.13659899614655915,3.426565601110898
+val,supply_level,tr30,"Growth model, supply inputs in levels | Trends, delay +30d",1,1.2889960719956517,0.003367368477947372,0.6834701696787793
+val,supply_level,tr30,"Growth model, supply inputs in levels | Trends, delay +30d",5,3.0233708299517903,0.04895414428411786,1.8094802610299165
+val,supply_level,tr30,"Growth model, supply inputs in levels | Trends, delay +30d",20,3.625460908978827,0.08253017867770589,1.6126944251332098
+val,growth,none,"Growth model (inputs growth, predicts growth -> level) | no Trends",1,1.295287996041394,0.005996011295603711,0.0
+val,growth,none,"Growth model (inputs growth, predicts growth -> level) | no Trends",5,3.0268441526282492,0.013692044566202521,0.0
+val,growth,none,"Growth model (inputs growth, predicts growth -> level) | no Trends",20,3.7859198964484944,0.02784194053704276,0.0
+val,growth,tr2,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +2d",1,1.2889413337366884,0.006506192975314368,-0.48998078605700934
+val,growth,tr2,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +2d",5,3.00173236274472,0.010759836723618375,-0.8296360373137857
+val,growth,tr2,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +2d",20,3.782128532613859,0.04883763735763307,-0.10014379433098686
+val,growth,tr9,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +9d",1,1.2912832857620462,0.0114035330199345,-0.30917527928823185
+val,growth,tr9,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +9d",5,3.030120052849506,0.03860756810958467,0.10822824222422867
+val,growth,tr9,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +9d",20,3.90125250781434,0.09171471426200495,3.046356355136748
+val,growth,tr16,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +16d",1,1.2915418095497944,0.004188862176027841,-0.2892164910852757
+val,growth,tr16,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +16d",5,3.0502640156069334,0.03601963671321312,0.7737386465156648
+val,growth,tr16,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +16d",20,3.942089249270139,0.06975380682873193,4.125004149404865
+val,growth,tr23,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +23d",1,1.2917769297911512,0.006593095440367462,-0.2710645247213983
+val,growth,tr23,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +23d",5,3.059732662530115,0.030352002271634274,1.0865610597528885
+val,growth,tr23,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +23d",20,4.0060918216588215,0.1053931838419679,5.815546319848619
+val,growth,tr30,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +30d",1,1.2926129456821218,0.008566487806029715,-0.20652166679901995
+val,growth,tr30,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +30d",5,3.057032728069224,0.022639920075823976,0.9973614074170856
+val,growth,tr30,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +30d",20,3.977868796899984,0.14740337911207865,5.070072946645121
+val,in_level,none,"Inputs level, predicts growth -> level | no Trends",1,1.2817017863108242,0.003881390884003751,0.0
+val,in_level,none,"Inputs level, predicts growth -> level | no Trends",5,2.9855877658236722,0.03856912371237827,0.0
+val,in_level,none,"Inputs level, predicts growth -> level | no Trends",20,3.7802642968155546,0.3706339327944548,0.0
+val,in_level,tr2,"Inputs level, predicts growth -> level | Trends, delay +2d",1,1.2795536993183243,0.0030561147563662626,-0.16759647333275396
+val,in_level,tr2,"Inputs level, predicts growth -> level | Trends, delay +2d",5,2.937714812462663,0.03097046439075606,-1.603468298906352
+val,in_level,tr2,"Inputs level, predicts growth -> level | Trends, delay +2d",20,3.6175231941844785,0.17174144482629705,-4.305019169378365
+val,in_level,tr9,"Inputs level, predicts growth -> level | Trends, delay +9d",1,1.2766380874544785,0.0035796581585426416,-0.3950762112082895
+val,in_level,tr9,"Inputs level, predicts growth -> level | Trends, delay +9d",5,2.942778877350328,0.005278508819071531,-1.4338512825977534
+val,in_level,tr9,"Inputs level, predicts growth -> level | Trends, delay +9d",20,3.701851132098467,0.18433092723215,-2.0742773139735715
+val,in_level,tr16,"Inputs level, predicts growth -> level | Trends, delay +16d",1,1.2821516752980315,0.0012348778758584063,0.03510090974454538
+val,in_level,tr16,"Inputs level, predicts growth -> level | Trends, delay +16d",5,2.987422102523787,0.013658134742055303,0.06143971787104796
+val,in_level,tr16,"Inputs level, predicts growth -> level | Trends, delay +16d",20,3.6529219610869954,0.2176863386467108,-3.368609328078742
+val,in_level,tr23,"Inputs level, predicts growth -> level | Trends, delay +23d",1,1.2809777672552383,0.0006399239509533664,-0.05648888558311693
+val,in_level,tr23,"Inputs level, predicts growth -> level | Trends, delay +23d",5,2.9757702880922086,0.029844198433115865,-0.3288289777927611
+val,in_level,tr23,"Inputs level, predicts growth -> level | Trends, delay +23d",20,3.3768845879198848,0.4253253504230618,-10.67067477888971
+val,in_level,tr30,"Inputs level, predicts growth -> level | Trends, delay +30d",1,1.277182952023947,0.005720554357851392,-0.35256518600039755
+val,in_level,tr30,"Inputs level, predicts growth -> level | Trends, delay +30d",5,2.946735812164457,0.05400286208150984,-1.3013167492162747
+val,in_level,tr30,"Inputs level, predicts growth -> level | Trends, delay +30d",20,3.442522605548487,0.15264669540653672,-8.93434069018869
+test,rw,none,Random walk,1,3.624415797534511,,0.0
+test,rw,none,Random walk,5,7.473527960185459,,0.0
+test,rw,none,Random walk,20,15.129074005874562,,0.0
+test,supply_level,none,"Growth model, supply inputs in levels | no Trends",1,3.627047000489959,0.004547291339379879,0.0
+test,supply_level,none,"Growth model, supply inputs in levels | no Trends",5,7.520312384391283,0.20191782876734307,0.0
+test,supply_level,none,"Growth model, supply inputs in levels | no Trends",20,15.389077292108558,0.6476796679615229,0.0
+test,supply_level,tr2,"Growth model, supply inputs in levels | Trends, delay +2d",1,3.6225997959915754,0.003879710990024509,-0.12261226550918103
+test,supply_level,tr2,"Growth model, supply inputs in levels | Trends, delay +2d",5,7.582959769889835,0.132444113956034,0.8330423298449574
+test,supply_level,tr2,"Growth model, supply inputs in levels | Trends, delay +2d",20,16.381797441263515,1.0284957414455669,6.450810079848113
+test,supply_level,tr9,"Growth model, supply inputs in levels | Trends, delay +9d",1,3.6220225287162253,0.00758088081598364,-0.13852789260946352
+test,supply_level,tr9,"Growth model, supply inputs in levels | Trends, delay +9d",5,7.5483792704426085,0.14604728597323022,0.37321436420088006
+test,supply_level,tr9,"Growth model, supply inputs in levels | Trends, delay +9d",20,16.25102600816332,1.0396324706149762,5.601042217760277
+test,supply_level,tr16,"Growth model, supply inputs in levels | Trends, delay +16d",1,3.6282708765395273,0.005355578595858215,0.03374304356693614
+test,supply_level,tr16,"Growth model, supply inputs in levels | Trends, delay +16d",5,7.564173659843086,0.10919345245431442,0.5832374136856222
+test,supply_level,tr16,"Growth model, supply inputs in levels | Trends, delay +16d",20,15.924985563717714,0.22682303035652243,3.4823937877286992
+test,supply_level,tr23,"Growth model, supply inputs in levels | Trends, delay +23d",1,3.6319118669513144,0.010493324562652622,0.1341274723128283
+test,supply_level,tr23,"Growth model, supply inputs in levels | Trends, delay +23d",5,7.522205618148567,0.06878565263149912,0.02517493503610968
+test,supply_level,tr23,"Growth model, supply inputs in levels | Trends, delay +23d",20,15.454623081542252,0.1364687751300551,0.42592410311244056
+test,supply_level,tr30,"Growth model, supply inputs in levels | Trends, delay +30d",1,3.6209948756720527,0.006400564739734595,-0.16686094271975982
+test,supply_level,tr30,"Growth model, supply inputs in levels | Trends, delay +30d",5,7.489038993489196,0.0714329126800184,-0.4158522851656632
+test,supply_level,tr30,"Growth model, supply inputs in levels | Trends, delay +30d",20,15.440063111467666,0.47570374642286567,0.3313117374831309
+test,growth,none,"Growth model (inputs growth, predicts growth -> level) | no Trends",1,3.5926187352942835,0.008594504579072066,0.0
+test,growth,none,"Growth model (inputs growth, predicts growth -> level) | no Trends",5,7.434119459437496,0.025605384719573788,0.0
+test,growth,none,"Growth model (inputs growth, predicts growth -> level) | no Trends",20,15.336179060267535,0.18883347319442748,0.0
+test,growth,tr2,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +2d",1,3.607053674528191,0.0077746920567862594,0.4017943538538349
+test,growth,tr2,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +2d",5,7.573669809726916,0.26250340346560963,1.8771604498803551
+test,growth,tr2,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +2d",20,15.860704380168926,1.2075669713060606,3.4201825489917015
+test,growth,tr9,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +9d",1,3.6126840854508173,0.007355670886329491,0.5585159916750904
+test,growth,tr9,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +9d",5,7.495480960470118,0.0834126308281721,0.8254037531603586
+test,growth,tr9,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +9d",20,15.611126301214243,0.6105727697774939,1.7928014524754232
+test,growth,tr16,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +16d",1,3.6170001167480996,0.009141196907577715,0.6786520711004052
+test,growth,tr16,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +16d",5,7.44554112884019,0.04479546945291331,0.15363849700038568
+test,growth,tr16,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +16d",20,15.246140398223464,0.3442571104433378,-0.5870997051497628
+test,growth,tr23,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +23d",1,3.6170982999556287,0.0036710323924097087,0.681384985856015
+test,growth,tr23,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +23d",5,7.520960485087545,0.051702044775528616,1.1681413800770368
+test,growth,tr23,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +23d",20,15.412432158523075,0.26915277666254456,0.49721053696545336
+test,growth,tr30,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +30d",1,3.6161956508540722,0.006593968968750306,0.6562598844170875
+test,growth,tr30,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +30d",5,7.481636387841694,0.03683662950159519,0.6391735922924413
+test,growth,tr30,"Growth model (inputs growth, predicts growth -> level) | Trends, delay +30d",20,15.298910805118286,0.1983239643686257,-0.24300873772269416
+test,in_level,none,"Inputs level, predicts growth -> level | no Trends",1,3.625979482890641,0.00196407600652619,0.0
+test,in_level,none,"Inputs level, predicts growth -> level | no Trends",5,7.4722085118876365,0.10051551085840621,0.0
+test,in_level,none,"Inputs level, predicts growth -> level | no Trends",20,15.120951191388256,0.7409948835119337,0.0
+test,in_level,tr2,"Inputs level, predicts growth -> level | Trends, delay +2d",1,3.6249040694101917,0.0042111156783638205,-0.02965856496219832
+test,in_level,tr2,"Inputs level, predicts growth -> level | Trends, delay +2d",5,7.524093211886965,0.09309387085724596,0.6943690063892616
+test,in_level,tr2,"Inputs level, predicts growth -> level | Trends, delay +2d",20,15.916283679499163,0.6225923553395788,5.259804611788366
+test,in_level,tr9,"Inputs level, predicts growth -> level | Trends, delay +9d",1,3.6247305153310676,0.004152896349740899,-0.034444970399494235
+test,in_level,tr9,"Inputs level, predicts growth -> level | Trends, delay +9d",5,7.457873052154024,0.033117830639279824,-0.1918503707545871
+test,in_level,tr9,"Inputs level, predicts growth -> level | Trends, delay +9d",20,15.301809238333394,0.36278826826030225,1.1960758596201382
+test,in_level,tr16,"Inputs level, predicts growth -> level | Trends, delay +16d",1,3.622214038775942,0.004199032641444117,-0.1038462609197377
+test,in_level,tr16,"Inputs level, predicts growth -> level | Trends, delay +16d",5,7.448531632185702,0.049495718058484336,-0.31686588595950527
+test,in_level,tr16,"Inputs level, predicts growth -> level | Trends, delay +16d",20,15.120551302099216,0.530915525611024,-0.00264460405948741
+test,in_level,tr23,"Inputs level, predicts growth -> level | Trends, delay +23d",1,3.634983504340572,0.02562764399555844,0.24831970209475696
+test,in_level,tr23,"Inputs level, predicts growth -> level | Trends, delay +23d",5,7.624454288753067,0.28586362953880745,2.0374936890909856
+test,in_level,tr23,"Inputs level, predicts growth -> level | Trends, delay +23d",20,16.1231441902527,1.7423203021288092,6.627843620282414
+test,in_level,tr30,"Inputs level, predicts growth -> level | Trends, delay +30d",1,3.6317274323595203,0.02939065388905646,0.1585212904816835
+test,in_level,tr30,"Inputs level, predicts growth -> level | Trends, delay +30d",5,7.607778770437132,0.4500281361265664,1.8143264917435564
+test,in_level,tr30,"Inputs level, predicts growth -> level | Trends, delay +30d",20,16.46354642445497,3.266010730032898,8.87903952650384

@@ -21,7 +21,10 @@
     "HZ_SAT_LARGE_N",
     "HZ_OBS_AGE_D",
     "HZ_AIS_FLOW_MBD",
-    "HZ_SAT_AVAILABLE"
+    "HZ_SAT_AVAILABLE",
+    "GPR",
+    "GPR_ACT",
+    "GPR_THREAT"
   ],
   "supply_first_observed": {
     "HZ_SAT_FLOW_MBD": "2023-01-13",

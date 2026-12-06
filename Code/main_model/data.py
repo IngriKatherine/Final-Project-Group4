@@ -3,7 +3,8 @@ Inputs and targets of the main model.
 
 Conventions
   * Row t holds what is known at the close of day t (the forecast origin).
-  * Target for horizon h: the log return log(P[t+h] / P[t]) of WTI, one column per horizon.
+  * Target for horizon h: the log return log(P[t+h] / P[t]) of WTI, one column per horizon
+    (or the price P[t+h] itself with data.target_transform: level).
   * A sample belongs to train / val / test by its ORIGIN date. A target whose date falls in a
     later block is masked (NaN), so no training target lies in validation or test.
   * Means and standard deviations come from training rows only and are saved with the model,
@@ -11,8 +12,50 @@ Conventions
 
 Three inputs per origin t
   x_long   (long_lookback, n_long)    WTI + FRED/Yahoo drivers, as log returns (differences for rates)
-  x_short  (short_lookback, n_short)  WTI log return + Hormuz supply levels from the satellite images
+  x_short  (short_lookback, n_short)  WTI log return + Hormuz supply features from the satellite images
+                                      + Geopolitical Risk index (data.gpr: enabled, lag_days, weekend)
   chart    (H, W)                     the latest WTI chart image (ending at most max_stale_days before t)
+
+Transformations (data.inputs and data.target_transform; growth everywhere is the default)
+  data.inputs.market  growth | level    the FRED / Yahoo series and WTI's own input
+  data.inputs.supply  growth | level    the four Hormuz supply quantities
+  data.inputs.gpr     growth | level    the three Geopolitical Risk series
+  data.inputs.trends  growth | level    the Google Trends series (level leaks the future 0-100 scale)
+  data.target_transform
+    growth  the network predicts g = log(P[t+h] / P[t]); last step P_hat[t+h] = P[t] * exp(g_hat),
+            with P[t] the last observed price (for h = 1, the value one day before the target date)
+    level   the network predicts P[t+h] directly (standardised), no conversion
+  Every model is scored on the price in USD/bbl (Prepared.to_price), so the RMSEs are comparable.
+
+As growths:
+  Prices, indices, FX           log(x[t] / x[t-1])
+  Interest rates, breakeven      x[t] - x[t-1]   (daily change in percentage points; a log growth of a
+                                 rate near zero explodes: 10y breakeven 0.40 -> 0.04 on 2008-11-20 is
+                                 -230%, against a daily change of -0.36 points)
+  Hormuz supply quantities       log((1 + x[t]) / (1 + x[t-1]))   (log1p: the counts can be 0)
+  Geopolitical Risk (GPR_*)      log((1 + x[t]) / (1 + x[t-1]))   (log1p: quiet days can be 0)
+  Google Trends (TR_*)           log((1 + x[t]) / (1 + x[t-1]))   weekly: 0 except the day a new week arrives
+  Kept as they are               HZ_OBS_AGE_D (days since the last satellite pass, bounded 0-23) and the
+                                 0/1 availability flag: neither is a quantity that can grow.
+Levels such as the WTI price are close to a unit root (main_model/stationarity.py); growths are
+stationary, so the network never sees an input drift outside the range it was trained on. Supply
+growths are mostly 0 (values are held between satellite passes) with jumps on pass days, so their
+standardised values are clipped to +-5. As levels, every series enters as its raw value
+(standardised with the training mean and standard deviation).
+
+Interactions (data.interactions: true): after scaling, every exogenous input is multiplied by WTI's
+own input of the same day (z-score x z-score) and the products are added as extra inputs:
+  long memory   each FRED / Yahoo driver x WTI            -> {name}_xWTI
+  short memory  each Hormuz supply quantity x WTI         -> {name}_xWTI
+A product is large when the driver and oil move strongly together (same sign) or against each other.
+Products are capped like every other input.
+
+Capping (data.input_clip, default 5): after standardising, every input of x_long and x_short is
+clipped to +-input_clip standard deviations. Crash days such as April 2020 (WTI daily return about
+-17 sd) otherwise feed one enormous value through every time step of the window, which can blow up
+the LSTM / TDNN activations and gradients. The cap keeps the sign and the "extreme day" information
+and changes 0.3% of the long and 0.05% of the short training values. The target y is NOT capped:
+the model is still scored on the true returns. null switches the cap off.
 
 Optional (model.short_memory.ohlcv_features: true): four daily numbers from WTI futures OHLCV, the
 information a chart is drawn from, added to x_short:
@@ -36,9 +79,11 @@ from project import load_config, path
 
 RATE_COLUMNS = {"UST10Y", "UST2Y", "FEDFUNDS", "BREAKEVEN10Y"}         # can be <= 0: use differences
 SUPPLY_COLUMNS = ["HZ_SAT_FLOW_MBD", "HZ_SAT_ANCHOR_MBBL", "HZ_SAT_LARGE_N", "HZ_OBS_AGE_D", "HZ_AIS_FLOW_MBD"]
+SUPPLY_GROWTH_COLUMNS = ["HZ_SAT_FLOW_MBD", "HZ_SAT_ANCHOR_MBBL", "HZ_SAT_LARGE_N", "HZ_AIS_FLOW_MBD"]   # quantities
 AVAILABLE_FLAG = "HZ_SAT_AVAILABLE"
 SPLITS = ("train", "val", "test")
 OHLCV_COLUMNS = ["OHLC_RANGE", "OHLC_CLOSE_LOC", "OHLC_GAP", "OHLC_VOL_CHG"]
+GPR_COLUMNS = ["GPR", "GPR_ACT", "GPR_THREAT"]
 
 
 @dataclass
@@ -48,7 +93,7 @@ class Prepared:
     x_short: np.ndarray         # (T, n_short)  standardised
     chart_idx: np.ndarray       # (T,)          row in `images`, -1 if no chart
     images: np.ndarray          # (N, H, W)     uint8
-    y: np.ndarray               # (T, n_h)      standardised log returns, NaN = unknown / masked
+    y: np.ndarray               # (T, n_h)      standardised target (log return or price), NaN = masked
     price: np.ndarray           # (T,)          WTI at the origin
     true_price: np.ndarray      # (T, n_h)      WTI at t + h
     target_dates: np.ndarray    # (T, n_h)
@@ -57,10 +102,20 @@ class Prepared:
     long_cols: list
     short_cols: list
     horizons: list
+    target_transform: str = "growth"
 
     def returns(self, y_scaled: np.ndarray) -> np.ndarray:
-        """Standardised model outputs -> log returns."""
+        """Standardised model outputs -> log returns (growth target only)."""
+        if self.target_transform != "growth":
+            raise ValueError("returns() needs a growth target; use to_price()")
         return y_scaled * self.stats["y_std"] + self.stats["y_mean"]
+
+    def to_price(self, rows: np.ndarray, y_scaled: np.ndarray) -> np.ndarray:
+        """Standardised model outputs at origin rows -> forecast prices in USD/bbl, (len(rows), n_h)."""
+        v = y_scaled * np.asarray(self.stats["y_std"]) + np.asarray(self.stats["y_mean"])
+        if self.target_transform == "level":
+            return v
+        return self.price[rows, None] * np.exp(v)          # growth -> level from the last observed price
 
 
 def load_levels(cfg: dict) -> pd.DataFrame:
@@ -108,17 +163,50 @@ def _standardise(x: pd.DataFrame, rows: np.ndarray) -> tuple[np.ndarray, np.ndar
     return mean, np.where(std > 1e-8, std, 1.0)
 
 
+def transforms(cfg: dict) -> tuple[dict, str]:
+    """Input transformation per group and the target transformation (older configs included)."""
+    d = cfg["data"]
+    inp = d.get("inputs", {})
+    t = {"market": inp.get("market", "growth"),
+         "supply": inp.get("supply", "growth" if d.get("supply_as_growth", True) else "level"),
+         "gpr": inp.get("gpr", "growth"),
+         "trends": inp.get("trends", "growth")}
+    target = d.get("target_transform", "growth")
+    for k, v in [*t.items(), ("target", target)]:
+        if v not in ("growth", "level"):
+            raise SystemExit(f"{k} transformation must be growth or level, not {v!r}")
+    return t, target
+
+
 def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     target = cfg["data"]["target"]
+    tf, target_tf = transforms(cfg)
     horizons = cfg["model"]["horizons"]
     levels = load_levels(cfg)
     market_cols = [c for c in list(cfg["data"]["fred_series"]) + list(cfg["data"]["yahoo_tickers"])]
     market_cols = [target] + [c for c in market_cols if c != target]
 
     # --- features --------------------------------------------------------------------------
-    long = pd.DataFrame({c: levels[c].diff() if c in RATE_COLUMNS else np.log(levels[c]).diff()
-                         for c in market_cols}, index=levels.index)
-    short = pd.concat([long[[target]].add_suffix("_RET"), levels[SUPPLY_COLUMNS + [AVAILABLE_FLAG]]], axis=1)
+    if tf["market"] == "growth":
+        long = pd.DataFrame({c: levels[c].diff() if c in RATE_COLUMNS else np.log(levels[c]).diff()
+                             for c in market_cols}, index=levels.index)
+        own = long[[target]].add_suffix("_RET")
+    else:
+        long = levels[market_cols].astype(float).copy()
+        own = long[[target]].add_suffix("_LVL")
+    supply = levels[SUPPLY_COLUMNS].copy()
+    supply_growth = tf["supply"] == "growth"
+    if supply_growth:                               # daily log growth; log1p because counts can be 0
+        supply[SUPPLY_GROWTH_COLUMNS] = np.log1p(supply[SUPPLY_GROWTH_COLUMNS]).diff()
+    short = pd.concat([own, supply, levels[[AVAILABLE_FLAG]]], axis=1)
+    if cfg["data"].get("gpr", {}).get("enabled", False):     # rebuilt with this run's lag / weekend
+        from data_collection.build_dataset import gpr_levels
+        gpr = gpr_levels(cfg, levels.index)[GPR_COLUMNS]
+        short = pd.concat([short, np.log1p(gpr).diff() if tf["gpr"] == "growth" else gpr], axis=1)
+    if cfg["data"].get("trends", {}).get("enabled", False):  # Google Trends, weekly -> business days
+        from data_collection.build_dataset import trends_levels
+        tr = trends_levels(cfg, levels.index)
+        short = pd.concat([short, np.log1p(tr).diff() if tf["trends"] == "growth" else tr], axis=1)
     use_ohlcv = cfg["model"]["short_memory"].get("ohlcv_features", False)
     if use_ohlcv:
         short = pd.concat([short, ohlcv_features(cfg, levels.index)], axis=1)
@@ -135,7 +223,7 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     for j, h in enumerate(horizons):
         true_price[:-h, j] = p[h:]
         target_dates[:-h, j] = dates.values[h:]
-        y_raw[:-h, j] = np.log(p[h:] / p[:-h])
+        y_raw[:-h, j] = np.log(p[h:] / p[:-h]) if target_tf == "growth" else p[h:]
         crosses = np.zeros(T, bool)
         crosses[:-h] = _block(pd.DatetimeIndex(dates.values[h:]), cfg) != block[:-h]
         y_raw[crosses, j] = np.nan                      # target lies in a later block: mask it
@@ -161,6 +249,21 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     if use_ohlcv:                                   # missing -> training mean (0), extremes clipped
         k = [short.columns.get_loc(c) for c in OHLCV_COLUMNS]
         x_short[:, k] = np.clip(np.nan_to_num(x_short[:, k], nan=0.0), -5, 5)
+    if supply_growth:                               # pass-day jumps in otherwise-zero growth series
+        k = [short.columns.get_loc(c) for c in SUPPLY_GROWTH_COLUMNS]
+        x_short[:, k] = np.clip(x_short[:, k], -5, 5)
+    cap = cfg["data"].get("input_clip", 5)
+    if cap is not None:                             # extreme days (e.g. April 2020) -> +-cap sd
+        np.clip(x_long, -cap, cap, out=x_long)
+        np.clip(x_short, -cap, cap, out=x_short)    # NaN stays NaN; the 0/1 flag is unaffected
+    long_cols, short_cols = list(long.columns), list(short.columns)
+    if cfg["data"].get("interactions", False):      # exogenous x WTI's own input, on the scaled values
+        lim = cap if cap is not None else np.inf
+        k = [short_cols.index(c) for c in SUPPLY_GROWTH_COLUMNS]
+        x_long = np.concatenate([x_long, np.clip(x_long[:, 1:] * x_long[:, :1], -lim, lim)], axis=1)
+        x_short = np.concatenate([x_short, np.clip(x_short[:, k] * x_short[:, :1], -lim, lim)], axis=1)
+        long_cols += [f"{c}_xWTI" for c in long.columns[1:]]
+        short_cols += [f"{c}_xWTI" for c in SUPPLY_GROWTH_COLUMNS]
     y = ((y_raw - st["y_mean"]) / st["y_std"]).astype(np.float32)
 
     # --- chart images: latest chart ending on or before the origin --------------------------
@@ -177,7 +280,7 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
 
     return Prepared(dates, x_long, x_short, chart_idx, images, y, p, true_price, target_dates,
                     splits, {k: list(map(float, v)) for k, v in stats.items()},
-                    list(long.columns), list(short.columns), horizons)
+                    long_cols, short_cols, horizons, target_tf)
 
 
 class WindowDataset(Dataset):
@@ -202,7 +305,12 @@ class WindowDataset(Dataset):
 def price_metrics(data: Prepared, split: str, y_scaled: np.ndarray) -> pd.DataFrame:
     """Performance indices per horizon, in USD per barrel, from standardised predictions."""
     idx = data.splits[split]
-    pred_price = data.price[idx, None] * np.exp(data.returns(y_scaled))
+    return usd_metrics(data, split, data.to_price(idx, y_scaled))
+
+
+def usd_metrics(data: Prepared, split: str, pred_price: np.ndarray) -> pd.DataFrame:
+    """Performance indices per horizon from forecast prices (len(split rows), n_h) in USD/bbl."""
+    idx = data.splits[split]
     rows = []
     for j, h in enumerate(data.horizons):
         true, pred, base = data.true_price[idx, j], pred_price[:, j], data.price[idx]
