@@ -1,0 +1,37 @@
+train  4705 origins  2006-12-19 .. 2024-12-30
+val     260 origins  2025-01-01 .. 2025-12-30
+34,051 parameters on cuda
+epoch   1  train 1.0374  val 0.4261  val rmse_usd 2.8103  *  (2s)
+epoch   2  train 1.0312  val 0.4245  val rmse_usd 2.7873  *  (0s)
+epoch   3  train 1.0292  val 0.4281  val rmse_usd 2.8028  (0s)
+epoch   4  train 1.0328  val 0.4287  val rmse_usd 2.7919  (0s)
+epoch   5  train 0.9901  val 0.4078  val rmse_usd 2.6630  *  (0s)
+epoch   6  train 0.9617  val 0.4115  val rmse_usd 2.6547  *  (0s)
+epoch   7  train 0.9212  val 0.4310  val rmse_usd 2.7441  (0s)
+epoch   8  train 0.8452  val 0.4573  val rmse_usd 2.8592  (0s)
+epoch   9  train 0.7957  val 0.4548  val rmse_usd 2.8127  (0s)
+epoch  10  train 0.7800  val 0.4944  val rmse_usd 2.9804  (0s)
+epoch  11  train 0.7510  val 0.6351  val rmse_usd 3.8435  (0s)
+epoch  12  train 0.7300  val 0.5849  val rmse_usd 3.6480  (0s)
+epoch  13  train 0.7225  val 0.6269  val rmse_usd 3.7376  (0s)
+epoch  14  train 0.7183  val 0.8402  val rmse_usd 4.5635  (0s)
+epoch  15  train 0.6970  val 0.7256  val rmse_usd 4.1361  (0s)
+epoch  16  train 0.6826  val 0.5642  val rmse_usd 3.3303  (0s)
+epoch  17  train 0.6748  val 0.6944  val rmse_usd 3.9400  (0s)
+epoch  18  train 0.6530  val 0.6637  val rmse_usd 3.8027  (0s)
+epoch  19  train 0.6490  val 0.5360  val rmse_usd 3.2622  (0s)
+epoch  20  train 0.6445  val 0.5188  val rmse_usd 3.1717  (0s)
+epoch  21  train 0.6228  val 0.6621  val rmse_usd 3.7252  (0s)
+epoch  22  train 0.6276  val 0.5523  val rmse_usd 3.2648  (0s)
+epoch  23  train 0.6234  val 0.6030  val rmse_usd 3.4611  (0s)
+epoch  24  train 0.6156  val 0.5651  val rmse_usd 3.3115  (0s)
+epoch  25  train 0.5881  val 0.5709  val rmse_usd 3.3086  (0s)
+epoch  26  train 0.5923  val 0.6372  val rmse_usd 3.4668  (0s)
+early stop: no better rmse_usd for 20 epochs
+best epoch 6: validation rmse_usd = 2.6547 -> /home/ubuntu/Final-Project-Group4/Code/results/main_model.pt
+test 237 origins 2026-01-01 .. 2026-11-27 (model from epoch 6)
+ horizon   n  rmse_usd  mae_usd  mape_pct  dir_acc
+       1 237    3.6109   2.4819    2.7696   0.4844
+       5 233    7.6642   6.0033    6.6566   0.4464
+      20 218   15.7544  12.6980   14.2130   0.3761
+EXIT 0

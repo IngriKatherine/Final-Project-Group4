@@ -14,6 +14,11 @@ trained together, end to end, by backpropagation.
 main_model/chart_ablation.py can test whether the chart adds anything. Default: enabled.
 `model.long_memory.type: tdnn` replaces the long-memory LSTM by a time-delay neural network
 (TDNNEncoder below) with the same output size, so the rest of the model is unchanged. Default: lstm.
+`model.fusion.interaction: product` adds an interaction layer: the long (macro / exogenous) branch
+output is projected to the short-branch size and multiplied element-wise with the short (WTI +
+satellite supply) branch output; the product is fused next to the two outputs. Default: concat.
+`model.fusion.num_layers` sets the hidden layers of the fusion MLP (default 1);
+`model.short_memory.dropout` the dropout between stacked short-memory LSTM layers (default 0).
 """
 from __future__ import annotations
 
@@ -65,13 +70,23 @@ class DualMemoryLSTM(nn.Module):
         else:
             self.long = nn.LSTM(n_long, lm["hidden_size"], lm["num_layers"], batch_first=True,
                                 dropout=lm["dropout"] if lm["num_layers"] > 1 else 0.0)
-        self.short = nn.LSTM(n_short, sm["hidden_size"], sm["num_layers"], batch_first=True)
+        self.short = nn.LSTM(n_short, sm["hidden_size"], sm["num_layers"], batch_first=True,
+                             dropout=sm.get("dropout", 0.0) if sm["num_layers"] > 1 else 0.0)
         self.use_chart = ch.get("enabled", True)
         self.chart = ChartEncoder(*chart_shape, channels=ch["channels"], embedding_dim=ch["embedding_dim"],
                                   dropout=ch["dropout"]) if self.use_chart else None
         n_fused = lm["hidden_size"] + sm["hidden_size"] + (ch["embedding_dim"] if self.use_chart else 0)
-        self.head = nn.Sequential(nn.Linear(n_fused, fu["hidden_size"]), nn.ReLU(),
-                                  nn.Dropout(fu["dropout"]), nn.Linear(fu["hidden_size"], n_horizons))
+        self.interaction = fu.get("interaction", "concat")
+        if self.interaction == "product":            # exogenous (long) branch x WTI / supply (short) branch
+            self.inter = nn.Linear(lm["hidden_size"], sm["hidden_size"])
+            n_fused += sm["hidden_size"]
+        elif self.interaction != "concat":
+            raise ValueError(f"model.fusion.interaction must be concat or product, not {self.interaction!r}")
+        layers, n = [], n_fused
+        for _ in range(fu.get("num_layers", 1)):     # hidden layers of the fusion MLP
+            layers += [nn.Linear(n, fu["hidden_size"]), nn.ReLU(), nn.Dropout(fu["dropout"])]
+            n = fu["hidden_size"]
+        self.head = nn.Sequential(*layers, nn.Linear(n, n_horizons))
 
     def forward(self, x_long, x_short, chart):
         if self.long_type == "tdnn":
@@ -81,6 +96,8 @@ class DualMemoryLSTM(nn.Module):
             e_long = h_long[-1]
         _, (h_short, _) = self.short(x_short)
         parts = [e_long, h_short[-1]]
+        if self.interaction == "product":
+            parts.append(torch.tanh(self.inter(e_long)) * h_short[-1])
         if self.use_chart:
             parts.append(self.chart(chart))
         return self.head(torch.cat(parts, dim=1))

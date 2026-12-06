@@ -1,0 +1,79 @@
+split,source,setup,model,horizon,n,rmse_usd
+val,ours,"Growth model, supply inputs in levels",LSTM,1,260,1.2831002617350082
+val,ours,"Growth model, supply inputs in levels",LSTM,5,256,3.023686186878549
+val,ours,"Growth model, supply inputs in levels",LSTM,20,241,4.095667421519491
+val,ours,"Growth model, supply inputs in levels",TDNN,1,260,1.285822084699175
+val,ours,"Growth model, supply inputs in levels",TDNN,5,256,2.993834856597726
+val,ours,"Growth model, supply inputs in levels",TDNN,20,241,3.711534486446662
+val,ours,"Growth model, supply inputs in levels",LSTM + TDNN,1,260,1.2843197406476388
+val,ours,"Growth model, supply inputs in levels",LSTM + TDNN,5,256,3.0073842688249677
+val,ours,"Growth model, supply inputs in levels",LSTM + TDNN,20,241,3.8709880002699832
+val,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM,1,260,1.2838277235033377
+val,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM,5,256,3.0104673760578735
+val,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM,20,241,4.148925199520838
+val,ours,"Growth model (inputs growth, predicts growth -> level)",TDNN,1,260,1.2969635908611608
+val,ours,"Growth model (inputs growth, predicts growth -> level)",TDNN,5,256,3.023504028639967
+val,ours,"Growth model (inputs growth, predicts growth -> level)",TDNN,20,241,3.7311898807039205
+val,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM + TDNN,1,260,1.2892549899866081
+val,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM + TDNN,5,256,3.0134726451316904
+val,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM + TDNN,20,241,3.8964733130179474
+val,ours,"Inputs level, predicts growth -> level",LSTM,1,260,1.2773535195423529
+val,ours,"Inputs level, predicts growth -> level",LSTM,5,256,2.94837898684216
+val,ours,"Inputs level, predicts growth -> level",LSTM,20,241,3.7937743083764572
+val,ours,"Inputs level, predicts growth -> level",TDNN,1,260,1.2746481840125143
+val,ours,"Inputs level, predicts growth -> level",TDNN,5,256,2.899906761983481
+val,ours,"Inputs level, predicts growth -> level",TDNN,20,241,3.495553844768034
+val,ours,"Inputs level, predicts growth -> level",LSTM + TDNN,1,260,1.2758047642508175
+val,ours,"Inputs level, predicts growth -> level",LSTM + TDNN,5,256,2.919685343777204
+val,ours,"Inputs level, predicts growth -> level",LSTM + TDNN,20,241,3.6163737744840696
+val,benchmark,-,Random walk,1,260,1.2856375251811245
+val,benchmark,-,Random walk,5,256,3.033426988881552
+val,benchmark,-,Random walk,20,241,4.159509426867449
+test,ours,"Growth model, supply inputs in levels",LSTM,1,237,3.623700240533217
+test,ours,"Growth model, supply inputs in levels",LSTM,5,233,7.472864763072471
+test,ours,"Growth model, supply inputs in levels",LSTM,20,218,15.134944989144945
+test,ours,"Growth model, supply inputs in levels",TDNN,1,237,3.6276047152657487
+test,ours,"Growth model, supply inputs in levels",TDNN,5,233,7.457153494867897
+test,ours,"Growth model, supply inputs in levels",TDNN,20,218,15.333139541735504
+test,ours,"Growth model, supply inputs in levels",LSTM + TDNN,1,237,3.6254047071642717
+test,ours,"Growth model, supply inputs in levels",LSTM + TDNN,5,233,7.459510423522555
+test,ours,"Growth model, supply inputs in levels",LSTM + TDNN,20,218,15.133989508874963
+test,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM,1,237,3.6145951378874273
+test,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM,5,233,7.4862251944740335
+test,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM,20,218,15.270079642651181
+test,ours,"Growth model (inputs growth, predicts growth -> level)",TDNN,1,237,3.592315436524664
+test,ours,"Growth model (inputs growth, predicts growth -> level)",TDNN,5,233,7.475430791180432
+test,ours,"Growth model (inputs growth, predicts growth -> level)",TDNN,20,218,15.320329393265398
+test,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM + TDNN,1,237,3.6019207865788485
+test,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM + TDNN,5,233,7.47333810735461
+test,ours,"Growth model (inputs growth, predicts growth -> level)",LSTM + TDNN,20,218,15.227784110426574
+test,ours,"Inputs level, predicts growth -> level",LSTM,1,237,3.6180209926602243
+test,ours,"Inputs level, predicts growth -> level",LSTM,5,233,7.408306310740609
+test,ours,"Inputs level, predicts growth -> level",LSTM,20,218,15.064024190639246
+test,ours,"Inputs level, predicts growth -> level",TDNN,1,237,3.634001307256209
+test,ours,"Inputs level, predicts growth -> level",TDNN,5,233,7.74204616406738
+test,ours,"Inputs level, predicts growth -> level",TDNN,20,218,17.170048647400673
+test,ours,"Inputs level, predicts growth -> level",LSTM + TDNN,1,237,3.6252011118839733
+test,ours,"Inputs level, predicts growth -> level",LSTM + TDNN,5,233,7.542557543141253
+test,ours,"Inputs level, predicts growth -> level",LSTM + TDNN,20,218,16.01690943282277
+test,benchmark,-,Random walk,1,237,3.624415797534511
+test,benchmark,-,Random walk,5,233,7.473527960185459
+test,benchmark,-,Random walk,20,218,15.129074005874562
+val,Constantine,"Constantine's setup (supply levels, no cap)",LSTM,1,260,1.2825399200142868
+val,Constantine,"Constantine's setup (supply levels, no cap)",TDNN,1,260,1.2799951971802597
+val,Constantine,"Constantine's setup (supply levels, no cap)",LSTM + TDNN,1,260,1.280948199171273
+val,Constantine,"Constantine's setup (supply levels, no cap)",LSTM,5,256,3.0257030544519496
+val,Constantine,"Constantine's setup (supply levels, no cap)",TDNN,5,256,2.982197837905325
+val,Constantine,"Constantine's setup (supply levels, no cap)",LSTM + TDNN,5,256,3.000828443533236
+val,Constantine,"Constantine's setup (supply levels, no cap)",LSTM,20,241,4.138521203153162
+val,Constantine,"Constantine's setup (supply levels, no cap)",TDNN,20,241,3.666652280242674
+val,Constantine,"Constantine's setup (supply levels, no cap)",LSTM + TDNN,20,241,3.873333098200647
+test,Constantine,"Constantine's setup (supply levels, no cap)",LSTM,1,237,3.622424435173519
+test,Constantine,"Constantine's setup (supply levels, no cap)",TDNN,1,237,3.622973590104571
+test,Constantine,"Constantine's setup (supply levels, no cap)",LSTM + TDNN,1,237,3.621599189162795
+test,Constantine,"Constantine's setup (supply levels, no cap)",LSTM,5,233,7.467256072489051
+test,Constantine,"Constantine's setup (supply levels, no cap)",TDNN,5,233,7.444113395864398
+test,Constantine,"Constantine's setup (supply levels, no cap)",LSTM + TDNN,5,233,7.428503174178599
+test,Constantine,"Constantine's setup (supply levels, no cap)",LSTM,20,218,14.921448577447745
+test,Constantine,"Constantine's setup (supply levels, no cap)",TDNN,20,218,15.124740727462726
+test,Constantine,"Constantine's setup (supply levels, no cap)",LSTM + TDNN,20,218,14.810065529088376

@@ -48,7 +48,7 @@ def main():
     metrics.round(4).to_markdown(path(cfg, "results_dir", "test_metrics.md"), index=False)
     print(metrics.round(4).to_string(index=False))
 
-    pred_price = data.price[ix, None] * np.exp(data.returns(pred))
+    pred_price = data.to_price(ix, pred)                     # growth -> level from the last observed price
     fig, axes = plt.subplots(len(data.horizons), 1, figsize=(10, 2.8 * len(data.horizons)), sharex=True)
     for j, (h, ax) in enumerate(zip(data.horizons, np.atleast_1d(axes))):
         ok = ~np.isnan(data.y[ix, j])

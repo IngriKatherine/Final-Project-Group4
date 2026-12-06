@@ -58,8 +58,19 @@ def out(cfg: dict, *parts):
     return f
 
 
-def variant_cfg(cfg: dict, variant: str) -> dict:
+def base_cfg(cfg: dict) -> dict:
+    """The setup the saved results were produced with: LSTM long memory, supply levels, no input cap, no GPR."""
     c = copy.deepcopy(cfg)
+    c["model"]["long_memory"]["type"] = "lstm"
+    c["data"]["inputs"]["supply"] = "level"
+    c["data"]["input_clip"] = None
+    c["data"]["gpr"]["enabled"] = False
+    c["data"]["trends"]["enabled"] = False
+    return c
+
+
+def variant_cfg(cfg: dict, variant: str) -> dict:
+    c = base_cfg(cfg)
     c["model"]["chart"]["enabled"] = variant == "with_chart"
     return c
 
@@ -238,7 +249,7 @@ def main():
     args = ap.parse_args()
 
     cfg = load_config()
-    data = prepare(cfg)
+    data = prepare(base_cfg(cfg))
     device = get_device()
     for s in ("train", "val", "test"):
         ix = data.splits[s]
