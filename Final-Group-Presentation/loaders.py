@@ -181,18 +181,158 @@ def param_counts() -> dict:
     def lstm(n_in, h, layers):
         return sum(4 * h * ((n_in if i == 0 else h) + h) + 8 * h for i in range(layers))
 
+    d = config()["data"]
+    if d.get("gpr", {}).get("enabled"):
+        n_short += 3                              # GPR, GPR_ACT, GPR_THREAT
+    if d.get("trends", {}).get("enabled"):
+        n_short += len(d["trends"]["keywords"])
+
     lm, sm, ch, fu = m["long_memory"], m["short_memory"], m["chart"], m["fusion"]
-    H, W = config()["charts"]["height"], 3 * config()["charts"]["window"]
-    cnn, c_in = 0, 1
-    for c in ch["channels"]:
-        cnn += c_in * c * 9 + c + 2 * c          # conv + batch norm
-        H, W, c_in = (H - 2) // 2, (W - 2) // 2, c
-    cnn += c_in * H * W * ch["embedding_dim"] + ch["embedding_dim"]
-    n_fused = lm["hidden_size"] + sm["hidden_size"] + ch["embedding_dim"]
-    head = n_fused * fu["hidden_size"] + fu["hidden_size"] + fu["hidden_size"] * len(m["horizons"]) + len(m["horizons"])
-    return {"Long-memory LSTM": lstm(n_long, lm["hidden_size"], lm["num_layers"]),
-            "Short-memory LSTM": lstm(n_short, sm["hidden_size"], sm["num_layers"]),
-            "Chart CNN encoder": cnn, "Fusion MLP": head}
+    out = {}
+    if lm.get("type", "lstm") == "tdnn":          # tapped delay lines = dilated 1-D convolutions
+        td = lm["tdnn"]
+        k, C = td["kernel_size"], td["channels"]
+        conv = sum((n_long if i == 0 else C) * C * k + C for i in range(len(td["dilations"])))
+        out["Long memory (TDNN)"] = conv + C * lm["hidden_size"] + lm["hidden_size"]
+    else:
+        out["Long memory (LSTM)"] = lstm(n_long, lm["hidden_size"], lm["num_layers"])
+    out["Short memory (LSTM)"] = lstm(n_short, sm["hidden_size"], sm["num_layers"])
+    n_fused = lm["hidden_size"] + sm["hidden_size"]
+    if ch.get("enabled", True):
+        H, W = config()["charts"]["height"], 3 * config()["charts"]["window"]
+        cnn, c_in = 0, 1
+        for c in ch["channels"]:
+            cnn += c_in * c * 9 + c + 2 * c       # conv + batch norm
+            H, W, c_in = (H - 2) // 2, (W - 2) // 2, c
+        out["Chart CNN encoder"] = cnn + c_in * H * W * ch["embedding_dim"] + ch["embedding_dim"]
+        n_fused += ch["embedding_dim"]
+    nh = len(m["horizons"])
+    out["Fusion MLP"] = n_fused * fu["hidden_size"] + fu["hidden_size"] + fu["hidden_size"] * nh + nh
+    return out
+
+
+# -----------------------------------------------------------------------------
+# Training decisions: the experiments behind each choice (Code/results/*)
+# -----------------------------------------------------------------------------
+HORIZON_COLS = {1: "h=1", 5: "h=5", 20: "h=20"}
+
+
+def _by_horizon(df: pd.DataFrame, label: str | list, split: str | None = None) -> pd.DataFrame:
+    """Rows = models, columns = price RMSE per horizon + their mean (USD/bbl)."""
+    if split is not None:
+        df = df[df.split == split]
+    t = df.pivot_table(index=label, columns="horizon", values="rmse_usd", sort=False)
+    t.columns = [HORIZON_COLS.get(c, f"h={c}") for c in t.columns]
+    t["mean"] = t.mean(axis=1)
+    return t
+
+
+def _val_test(df: pd.DataFrame, label) -> pd.DataFrame | None:
+    """Validation (2025) and test (2026) mean RMSE side by side, sorted by validation."""
+    v, t = _by_horizon(df, label, "val"), _by_horizon(df, label, "test")
+    out = pd.DataFrame({"validation 2025": v["mean"], "test 2026": t["mean"]})
+    return out.sort_values("validation 2025")
+
+
+@st.cache_data
+def random_walk_rmse(horizons: list[int]) -> list[float] | None:
+    """RMSE of the no-change forecast P_hat(t+h) = P(t) on the main model's own test forecasts."""
+    out = []
+    for h in horizons:
+        p = test_predictions(h)
+        if p is None or "base_price" not in p:
+            return None
+        out.append(float(np.sqrt(((p.true_price - p.base_price) ** 2).mean())))
+    return out
+
+
+@st.cache_data
+def adf() -> pd.DataFrame | None:
+    return _csv(RESULTS / "stationarity" / "adf.csv")
+
+
+def stationarity_figure(kind: str) -> Path | None:
+    """kind: level | growth."""
+    p = RESULTS / "stationarity" / ("wti_stationarity.png" if kind == "level" else "wti_growth_stationarity.png")
+    return p if p.exists() else None
+
+
+@st.cache_data
+def transform_table() -> pd.DataFrame | None:
+    df = _csv(RESULTS / "transform_experiments" / "metrics.csv")
+    return None if df is None else _val_test(df, "model")
+
+
+@st.cache_data
+def long_memory_table() -> pd.DataFrame | None:
+    """LSTM vs TDNN long memory (main_model/experiments.py, ensemble_eval.py)."""
+    df = _csv(RESULTS / "experiments" / "ensemble_metrics.csv")
+    if df is None:
+        return None
+    df = df[df.model.isin(["LSTM", "TDNN", "LSTM + TDNN", "Random walk"])]
+    out = {}
+    for s, name in (("val", "validation 2025"), ("test", "test 2026")):
+        t = _by_horizon(df, "model", s)
+        out[f"{name}, h=20"], out[f"{name}, mean"] = t["h=20"], t["mean"]
+    return pd.DataFrame(out)
+
+
+@st.cache_data
+def chart_table() -> pd.DataFrame | None:
+    df = _csv(RESULTS / "chart_ablation" / "metrics.csv")
+    return None if df is None else _val_test(df, "model")
+
+
+@st.cache_data
+def gpr_table() -> pd.DataFrame | None:
+    df = _csv(RESULTS / "gpr_experiments" / "metrics.csv")
+    if df is None:
+        return None
+    t = _val_test(df, "variant")
+    names = {"rw": "Random walk", "none": "No GPR"}
+    t.index = [names[v] if v in names else
+               f"GPR, {'weekend mean' if v.startswith('mean') else 'raw'}, delay {v.split('_l')[1]}d" if "_l" in v
+               else v for v in t.index]
+    return t
+
+
+@st.cache_data
+def trends_table() -> pd.DataFrame | None:
+    df = _csv(RESULTS / "trends_experiments" / "metrics.csv")
+    if df is None:
+        return None
+    df = df[df.model.isin(["rw", "growth"])]
+    t = _val_test(df, ["model", "trends"])
+    t.index = ["Random walk" if m == "rw" else ("Growth model, no Trends" if tr == "none" else
+               f"Growth model, Trends delay {tr[2:]}d") for m, tr in t.index]
+    return t
+
+
+@st.cache_data
+def combo_table() -> pd.DataFrame | None:
+    df = _csv(RESULTS / "combo_experiments" / "metrics.csv")
+    if df is None:
+        return None
+    t = _val_test(df, ["setup", "model"])
+    t.index = [m if s == "-" else f"{m} | {s}" for s, m in t.index]
+    return t
+
+
+@st.cache_data
+def rolling_ranking() -> pd.DataFrame | None:
+    return _csv(RESULTS / "rolling_select" / "ranking.csv")
+
+
+@st.cache_data
+def rolling_ensemble() -> pd.DataFrame | None:
+    """Mean RMSE over horizons per rolling year for the top-5 ensembles, the best single model and RW."""
+    df = _csv(RESULTS / "rolling_select" / "ensemble.csv")
+    if df is None:
+        return None
+    t = df.groupby(["model", "year"]).rmse_usd.mean().unstack("year")
+    rolling = [y for y in t.columns if y < 2026]          # 2026 (after --final) is the clean check, not averaged
+    t.insert(0, "rolling mean", t[rolling].mean(axis=1))
+    return t.sort_values("rolling mean")
 
 
 @st.cache_data

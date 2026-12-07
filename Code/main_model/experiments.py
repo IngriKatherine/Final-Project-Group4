@@ -45,10 +45,16 @@ from main_model.model import build_model, get_device, predict
 from main_model.significance import clark_west, diebold_mariano, holm, pesaran_timmermann
 from project import load_config, path, save_json
 
+# Pinned to the setup these results were produced with (LSTM long memory, supply levels, no input
+# cap, no GPR), so the saved results in Code/results/experiments and rolling/ still reproduce after
+# config.yaml changed.
+_BASE = {"model.chart.enabled": False, "model.long_memory.type": "lstm", "data.inputs.supply": "level",
+         "data.input_clip": None, "data.gpr.enabled": False,
+         "data.trends.enabled": False}
 VARIANTS = {
-    "reference": {"model.chart.enabled": False},
-    "ohlcv": {"model.chart.enabled": False, "model.short_memory.ohlcv_features": True},
-    "tdnn": {"model.chart.enabled": False, "model.long_memory.type": "tdnn"},
+    "reference": {**_BASE},
+    "ohlcv": {**_BASE, "model.short_memory.ohlcv_features": True},
+    "tdnn": {**_BASE, "model.long_memory.type": "tdnn"},
 }
 NESTS_REFERENCE = {"ohlcv": True, "tdnn": False}     # extra inputs nest the reference; a new branch does not
 LABELS = {"reference": "Reference (no chart)", "ohlcv": "+ OHLCV numbers", "tdnn": "TDNN long memory",

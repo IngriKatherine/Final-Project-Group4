@@ -42,7 +42,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 
 from main_model.data import WindowDataset, prepare, price_metrics
-from main_model.model import build_model, get_device, predict
+from main_model.model import build_model, gamma_cfg, get_device, predict
 from main_model.significance import clark_west, diebold_mariano, holm, pesaran_timmermann
 from main_model.train import HIGHER_IS_BETTER, make_optimizer, masked_loss
 from project import load_config, path, save_json, set_seed
@@ -58,8 +58,19 @@ def out(cfg: dict, *parts):
     return f
 
 
-def variant_cfg(cfg: dict, variant: str) -> dict:
+def base_cfg(cfg: dict) -> dict:
+    """The setup the saved results were produced with: LSTM long memory, supply levels, no input cap, no GPR."""
     c = copy.deepcopy(cfg)
+    c["model"]["long_memory"]["type"] = "lstm"
+    c["data"]["inputs"]["supply"] = "level"
+    c["data"]["input_clip"] = None
+    c["data"]["gpr"]["enabled"] = False
+    c["data"]["trends"]["enabled"] = False
+    return c
+
+
+def variant_cfg(cfg: dict, variant: str) -> dict:
+    c = base_cfg(cfg)
     c["model"]["chart"]["enabled"] = variant == "with_chart"
     return c
 
@@ -84,7 +95,7 @@ def fit(cfg: dict, data, seed: int, device, label: str = ""):
     t = cfg["training"]
     set_seed(seed)
     model = build_model(data, cfg).to(device)
-    opt = make_optimizer(model, t)
+    opt = make_optimizer(model, t, gamma_cfg(cfg)["mu_lr_mult"])
     train_dl = DataLoader(WindowDataset(data, "train", cfg), batch_size=t["batch_size"], shuffle=True,
                           num_workers=t["num_workers"], generator=torch.Generator().manual_seed(seed))
     val_dl = DataLoader(WindowDataset(data, "val", cfg), batch_size=256, shuffle=False)
@@ -238,7 +249,7 @@ def main():
     args = ap.parse_args()
 
     cfg = load_config()
-    data = prepare(cfg)
+    data = prepare(base_cfg(cfg))
     device = get_device()
     for s in ("train", "val", "test"):
         ix = data.splits[s]

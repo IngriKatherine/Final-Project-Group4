@@ -1,4 +1,5 @@
-"""Long and short memory: LSTM equations, the two windows on one forecast day, and the parameter budget."""
+"""Long and short memory: DTDNN and LSTM equations (Hagan & Jafari notation), the two windows on one forecast
+day, and the parameter budget."""
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -16,21 +17,33 @@ Ll, Ls = cfg["model"]["long_memory"]["lookback"], cfg["model"]["short_memory"]["
 left, right = st.columns([1, 1.35], gap="large")
 
 with left:
-    st.subheader("The LSTM cell")
-    st.latex(r"""\begin{aligned}
-    f_t &= \sigma(W_f x_t + U_f h_{t-1} + b_f) && \text{forget gate}\\
-    i_t &= \sigma(W_i x_t + U_i h_{t-1} + b_i) && \text{input gate}\\
-    o_t &= \sigma(W_o x_t + U_o h_{t-1} + b_o) && \text{output gate}\\
-    \tilde c_t &= \tanh(W_c x_t + U_c h_{t-1} + b_c)\\
-    c_t &= f_t \odot c_{t-1} + i_t \odot \tilde c_t\\
-    h_t &= o_t \odot \tanh(c_t)
-    \end{aligned}""")
-    st.write("When the forget gate stays near 1, the cell state carries information across hundreds of steps: "
-             "that is what lets the long branch hold a market regime for months, while the short branch only "
-             "needs the last few weeks.")
+    lm = cfg["model"]["long_memory"]
+    td = lm.get("tdnn", {})
+    tabs = st.tabs(["Long memory: DTDNN", "Short memory: LSTM"])
+    with tabs[0]:
+        st.latex(r"""\begin{aligned}
+        a^{1}(t) &= \mathrm{relu}\big(IW^{1}_{0}\,p(t) + IW^{1}_{1}\,p(t-1) + IW^{1}_{2}\,p(t-2) + b^{1}\big)\\
+        a^{l}(t) &= \mathrm{relu}\big(\textstyle\sum_{k=0}^{2} LW^{l,l-1}_{k}\,a^{l-1}(t-k\,d_l) + b^{l}\big),
+        \quad d_l = 2^{\,l-1}\\
+        e_{\text{long}} &= \mathrm{tansig}\big(LW^{8,7}\,a^{7}(t) + b^{8}\big)
+        \end{aligned}""")
+        st.write(f"A distributed time-delay network: a tapped delay line between every layer. With dilations "
+                 f"{td.get('dilations')} the last layer sees {1 + (td.get('kernel_size', 3) - 1) * sum(td.get('dilations', [1]))} "
+                 "days, the whole 250-day window, with a finite memory and no feedback to keep stable.")
+    with tabs[1]:
+        st.latex(r"""\begin{aligned}
+        i(t) &= \mathrm{logsig}(IW^{i}p(t) + LW^{i}a(t-1) + b^{i}) && \text{input gate}\\
+        f(t) &= \mathrm{logsig}(IW^{f}p(t) + LW^{f}a(t-1) + b^{f}) && \text{feedback (forget) gate}\\
+        o(t) &= \mathrm{logsig}(IW^{o}p(t) + LW^{o}a(t-1) + b^{o}) && \text{output gate}\\
+        c(t) &= f(t)\odot c(t-1) + i(t)\odot \mathrm{tansig}(IW^{c}p(t) + LW^{c}a(t-1) + b^{c})\\
+        a(t) &= o(t)\odot \mathrm{tansig}(c(t))
+        \end{aligned}""")
+        st.write("The cell c(t) is the constant error carousel: when the feedback gate stays near 1 it carries "
+                 "information across many steps without the gradient vanishing. The short branch needs the last "
+                 "20 days of prices and satellite supply; its last output a(20) goes to the fusion layer.")
     pc = L.param_counts()
     fig = go.Figure(go.Bar(x=list(pc.values()), y=list(pc.keys()), orientation="h",
-                           marker_color=[theme.BLUE, theme.AQUA, theme.YELLOW, theme.CRUDE],
+                           marker_color=[theme.BLUE, theme.AQUA, theme.YELLOW, theme.CRUDE][:len(pc) - 1] + [theme.CRUDE],
                            text=[f"{v:,}" for v in pc.values()], textposition="outside",
                            hovertemplate="%{y}: %{x:,} parameters<extra></extra>"))
     fig.update_layout(xaxis_title=f"Parameters (total {sum(pc.values()):,})", yaxis=dict(autorange="reversed"),
@@ -63,7 +76,7 @@ with right:
     fig.update_yaxes(title_text="USD/bbl", row=1, col=1)
     fig.update_yaxes(title_text="USD/bbl", row=2, col=1)
     theme.show(fig, height=470)
-    st.caption(f"The long branch reads {len(L.market_columns())} series (returns), the short branch WTI's return "
-               "plus the five supply series and their availability flag.")
+    st.caption(f"The long branch reads the daily growth of {len(L.market_columns())} series, the short branch "
+               "WTI's growth plus the five supply series and their availability flag.")
 
 theme.footer(KEY)

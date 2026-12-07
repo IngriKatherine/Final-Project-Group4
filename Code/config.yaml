@@ -12,6 +12,8 @@ paths:
   processed_dir: Data/processed
   satellite_features: Data/processed/satellite_features.csv          # input_models/satellite/s07
   portwatch_daily: Data/satellite/series/portwatch_hormuz_daily.csv  # input_models/satellite/s07
+  gpr_file: Data/GPR/data_gpr_daily_recent.xlsx                     # Geopolitical Risk index
+  trends_dir: Data/TRENDS                                            # Google Trends (fetch_google_trends)
   results_dir: Code/results
 
 # -----------------------------------------------------------------------------
@@ -49,6 +51,47 @@ data:
   ais_lag_days: 3           # PortWatch AIS data are published a few days late
   barrels_per_tonne: 7.33
 
+  # Geopolitical Risk index, Caldara and Iacoviello (data_collection/build_dataset.py):
+  # GPR (total), GPR_ACT (acts), GPR_THREAT (threats), as daily log1p growths in the short memory
+  gpr:
+    enabled: false
+    lag_days: 1             # calendar days; articles of day t are partly published after the WTI close
+    weekend: mean           # mean: Monday = mean of Sat/Sun/Mon | raw: each day its own value
+
+  # Google Trends search interest, worldwide, weekly (data_collection/fetch_google_trends.py),
+  # short memory. A week (Sun-Sat) is used from the next Sunday + lag_days.
+  trends:
+    enabled: false
+    geo: ""                 # "" = worldwide, "US" = United States
+    lag_days: 2             # Google publishes a finished week within ~1-2 days
+    keywords:               # column name: search term
+      TR_OIL_PRICE: oil price
+      TR_CRUDE_OIL: crude oil
+      TR_OPEC: OPEC
+      TR_GAS_PRICES: gas prices
+      TR_OIL_SHORTAGE: oil shortage
+      TR_OIL_CRISIS: oil crisis
+      TR_HORMUZ: Strait of Hormuz
+      TR_BRENT: brent crude
+
+  # Transformations (main_model/data.py), growth | level per input group:
+  #   growth  prices / indices log(x[t]/x[t-1]); rates x[t]-x[t-1]; supply and GPR log1p growth
+  #   level   the raw value (standardised)
+  inputs:
+    market: growth          # FRED / Yahoo series and WTI's own input
+    supply: growth          # Hormuz supply quantities
+    gpr: growth             # Geopolitical Risk index
+    trends: growth          # Google Trends (level would leak: Google scales to the full-sample maximum)
+  # growth: predict log(P[t+h]/P[t]), then P_hat[t+h] = P[t]*exp(g_hat) (P[t] = last observed price)
+  # level:  predict P[t+h] directly. Both are scored on the price RMSE in USD/bbl.
+  target_transform: growth
+  # Interaction features: each exogenous input x WTI's own input (scaled), added as extra inputs
+  interactions: false
+  # Cap every standardised input at +-input_clip standard deviations (crash days such as April 2020
+  # reach -17 sd and can blow up the recurrent activations and gradients). null = no cap.
+  # The target is not capped.
+  input_clip: 5
+
 # -----------------------------------------------------------------------------
 # Chart images (data_collection/build_charts.py), after Ren et al. (2024)
 # -----------------------------------------------------------------------------
@@ -67,36 +110,82 @@ split:
   val_end: "2025-12-31"     # test = 2026, the Strait of Hormuz shock
 
 # -----------------------------------------------------------------------------
-# Main model (main_model/model.py): dual-memory LSTM + chart embedding
+# Main model (main_model/model.py): dual-memory network
+#   long memory  = time-delay neural network (tapped delay line of dilated 1-D convolutions)
+#   short memory = LSTM; chart branch off
+# Both choices come from main_model/experiments.py and chart_ablation.py (results/experiments,
+# results/chart_ablation): the TDNN beat the LSTM on validation (2025) at every horizon,
+# significantly at 20 days, and the chart branch added no skill.
 # -----------------------------------------------------------------------------
 model:
   horizons: [1, 5, 20]      # business days ahead; one output neuron per horizon
 
   long_memory:              # WTI + every FRED / Yahoo driver
+    type: tdnn              # tdnn | lstm | gamma
     lookback: 250           # ~1 trading year
-    hidden_size: 64
-    num_layers: 2
+    hidden_size: 64         # size of the branch output (TDNN dense layer / LSTM hidden state)
+    num_layers: 2           # lstm only
     dropout: 0.2
+    tdnn:                   # taps at t, t-d, t-2d per layer; kernel 3, dilations up to 64 -> 255 days
+      channels: 32
+      kernel_size: 3
+      dilations: [1, 2, 4, 8, 16, 32, 64]
 
   short_memory:             # WTI + Hormuz supply features from the satellite images
     lookback: 20            # ~1 trading month
     hidden_size: 32
     num_layers: 1
+    dropout: 0.2            # between stacked layers (num_layers > 1 only)
 
   chart:                    # CNN encoder of the latest chart image -> extra neurons
+    enabled: false          # chart_ablation.py: no skill on validation or test, 180k extra parameters
     channels: [32, 64]
     embedding_dim: 32
     dropout: 0.25
 
+  # Gamma memory (de Vries & Principe, 1992), main_model/model.py: tap k is a leaky filter of tap k-1,
+  # x_k(t) = (1 - mu) x_k(t-1) + mu x_{k-1}(t-1), mu learnable per input; mean depth of tap k = k / mu days.
+  # Also used by long_memory.type: gamma (order / mu_init from here, window = long lookback).
+  gamma:                    # extra branch on the long-memory inputs, next to the TDNN / LSTM
+    enabled: false
+    lookback: 1000          # days the branch sees (TDNN: 250); days before the data start count as 0
+    order: 8                # taps per memory
+    mu_init: [0.25, 0.04]   # one memory per input and value: last tap starts at 32 and 200 days deep
+    hidden_size: 32
+    dropout: 0.2
+    mu_lr_mult: 30          # mu learns at 30 x the learning rate, without weight decay (at 1 x it stayed
+                            # at its initial value in the rolling runs: training stops after 2-8 epochs)
+
+  # LSTM forget-gate bias at initialisation (Gers et al., 2000; Deep Learning book 10.10.1): 1 or more
+  # starts the gates open so the cell carries information through the window. null = PyTorch default
+  # (gates start at 0.5, i.e. 0.5^n of an input n days back survives).
+  lstm_forget_bias: null
+
+  # Prediction feedback (NARX), main_model/feedback.py: past errors (realized - forecast) of a stage-1
+  # model as inputs; origin t only sees the forecast made at t-h for horizon h (its target is day t).
+  # Needs two-stage training: main_model/rolling_select.py (train.py refuses it).
+  feedback:
+    enabled: false
+    kind: error             # error | forecast | both
+    memory: gamma           # long: extra inputs of the long branch | gamma: own gamma-memory branch
+    folds: 3                # stage 1: blocked cross-fitting -> out-of-sample forecasts on the training years
+    lookback: 250
+    order: 4
+    mu_init: [0.5, 0.1]     # 8 and 40 days deep
+    hidden_size: 16
+    dropout: 0.2
+
   fusion:
     hidden_size: 64
+    num_layers: 1           # hidden layers of the fusion MLP
     dropout: 0.2
+    interaction: concat     # concat | product (long-branch x short-branch interaction layer)
 
 # -----------------------------------------------------------------------------
 # Training (main_model/train.py): forward pass, backpropagation, gradient descent
 # -----------------------------------------------------------------------------
 training:
-  optimizer: adam           # adam | sgd
+  optimizer: adam           # adam | adamw | sgd   (adamw: decoupled weight decay; plain Adam weakens it)
   learning_rate: 0.001
   momentum: 0.9             # sgd only
   weight_decay: 0.00001

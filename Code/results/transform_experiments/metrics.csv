@@ -1,0 +1,43 @@
+split,setup,model,horizon,n,rmse_usd,seed_rmse_std,vs_growth_pct
+val,growth,"Growth model (inputs growth, predicts growth -> level)",1,260,1.2942611022511281,0.006368642920568947,0.0
+val,growth,"Growth model (inputs growth, predicts growth -> level)",5,256,3.0154324117049636,0.011660460418458654,0.0
+val,growth,"Growth model (inputs growth, predicts growth -> level)",20,241,3.769083371216755,0.04223156849207704,0.0
+val,levels,"Levels model (inputs level, predicts level)",1,260,3.6865973646677173,0.5284906949735532,184.84185750893403
+val,levels,"Levels model (inputs level, predicts level)",5,256,4.511770768219248,0.425118322021703,49.62267934462625
+val,levels,"Levels model (inputs level, predicts level)",20,241,6.208185876927443,0.2073129297301456,64.71341346114305
+val,in_level,"Inputs level, predicts growth -> level",1,260,1.281313348431549,0.004082175805417247,-1.000397353907867
+val,in_level,"Inputs level, predicts growth -> level",5,256,2.9845377993256275,0.030410908472190263,-1.0245499869077745
+val,in_level,"Inputs level, predicts growth -> level",20,241,3.836575678071446,0.31992419522763593,1.7906822483712448
+val,out_level,"Inputs growth, predicts level",1,260,3.8613189700768977,1.501781118605434,198.34157600509252
+val,out_level,"Inputs growth, predicts level",5,256,4.339983859878324,0.98426917752872,43.925754828125704
+val,out_level,"Inputs growth, predicts level",20,241,4.441697083867297,0.8271175967008162,17.845551461850672
+val,market_level,"Growth model, market inputs in levels",1,260,1.28566866598935,0.0038485918123257697,-0.6638873907925724
+val,market_level,"Growth model, market inputs in levels",5,256,3.0228453337433705,0.02012299629416508,0.24583280360164217
+val,market_level,"Growth model, market inputs in levels",20,241,4.126012584702755,0.22701564075727435,9.469920888769678
+val,supply_level,"Growth model, supply inputs in levels",1,260,1.2819604850282513,0.001864398072740143,-0.9503968868014412
+val,supply_level,"Growth model, supply inputs in levels",5,256,2.9848127189016305,0.016837509353536364,-1.0154329005842455
+val,supply_level,"Growth model, supply inputs in levels",20,241,3.6155161285325654,0.2389466546024399,-4.0743923007098175
+val,rw,Random walk,1,260,1.2856375251811245,,-0.6662934592567504
+val,rw,Random walk,5,256,3.033426988881552,,0.5967494780098281
+val,rw,Random walk,20,241,4.159509426867449,,10.358647373848218
+test,growth,"Growth model (inputs growth, predicts growth -> level)",1,237,3.596957638830997,0.005254356177928278,0.0
+test,growth,"Growth model (inputs growth, predicts growth -> level)",5,233,7.447485421440832,0.034385161200233605,0.0
+test,growth,"Growth model (inputs growth, predicts growth -> level)",20,218,15.306140442567301,0.18634916387381148,0.0
+test,levels,"Levels model (inputs level, predicts level)",1,237,7.867500389564743,2.5432916481255834,118.72652334381293
+test,levels,"Levels model (inputs level, predicts level)",5,233,9.726497998488888,2.9220480175351873,30.60110155418265
+test,levels,"Levels model (inputs level, predicts level)",20,218,14.477840950382205,3.378967967087514,-5.411550320559877
+test,in_level,"Inputs level, predicts growth -> level",1,237,3.624070167611429,0.0035726206303125434,0.7537628046474065
+test,in_level,"Inputs level, predicts growth -> level",5,233,7.470903824099716,0.07263320291123818,0.31444710977834855
+test,in_level,"Inputs level, predicts growth -> level",20,218,15.061089078986212,0.43493575408963814,-1.6010003599574052
+test,out_level,"Inputs growth, predicts level",1,237,30.262796768485746,4.621419238867876,741.3442638796571
+test,out_level,"Inputs growth, predicts level",5,233,29.94164550586713,4.3967283223450995,302.03698042384957
+test,out_level,"Inputs growth, predicts level",20,218,30.07223418887488,4.281935277843233,96.47169906557357
+test,market_level,"Growth model, market inputs in levels",1,237,3.6121490379327352,0.006927412653046016,0.42234022824565454
+test,market_level,"Growth model, market inputs in levels",5,233,7.426260740927516,0.010211927088756663,-0.284991232775178
+test,market_level,"Growth model, market inputs in levels",20,218,14.792799925637995,0.10029007629269523,-3.3538207679166154
+test,supply_level,"Growth model, supply inputs in levels",1,237,3.62709395532986,0.0035989986766307627,0.8378279514200004
+test,supply_level,"Growth model, supply inputs in levels",5,233,7.460718042414972,0.08010764629543646,0.17767904501087006
+test,supply_level,"Growth model, supply inputs in levels",20,218,15.142546927432655,0.2323939989162256,-1.0688097090739035
+test,rw,Random walk,1,237,3.624415797534511,,0.7633717563723552
+test,rw,Random walk,5,233,7.473527960185459,,0.34968230578407145
+test,rw,Random walk,20,218,15.129074005874562,,-1.1568326931086226

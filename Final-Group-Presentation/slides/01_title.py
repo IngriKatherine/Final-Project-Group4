@@ -46,15 +46,15 @@ theme.show(fig)
 left, right = st.columns([1.35, 1], gap="large")
 with left:
     st.html(f'<div class="callout"><p class="question">{html.escape(content.GOAL)}</p></div>')
-    st.write("One network with three branches: a long-memory LSTM for market drivers, a short-memory LSTM for "
-             "the recent price and oil supply measured from satellite images, and a CNN that reads the latest "
-             "price chart.")
+    st.write("One network with two memories: a time-delay network that reads a year of market drivers, and an "
+             "LSTM that reads the last month of prices and oil supply measured from satellite images. Both learn "
+             "the daily growth of the price, which is turned back into a price forecast.")
 with right:
     cfg = L.config()
     tr, va = L.split_dates()
     rows = [
         ("Target", "WTI spot price, USD per barrel"),
-        ("Inputs", f"{len(L.market_columns())} market series, Hormuz supply from Sentinel-2, WTI chart images"),
+        ("Inputs", f"{len(L.market_columns())} market series, Hormuz supply from Sentinel-2"),
         ("Split", f"train {lv.index[0]:%Y}-{tr:%Y}, validation {va:%Y}, test {va.year + 1}"),
         ("Horizons", ", ".join(map(str, cfg["model"]["horizons"])) + " business days ahead"),
         ("Training", f"backpropagation, {cfg['training']['optimizer'].upper()}, "

@@ -29,7 +29,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from main_model.data import WindowDataset, prepare, price_metrics
-from main_model.model import build_model, get_device, predict
+from main_model.model import build_model, gamma_cfg, get_device, predict
 from project import load_config, path, set_seed
 
 HIGHER_IS_BETTER = {"dir_acc"}
@@ -45,11 +45,30 @@ def masked_loss(pred: torch.Tensor, y: torch.Tensor, kind: str) -> torch.Tensor:
     return (per * mask).sum() / mask.sum().clamp(min=1)
 
 
-def make_optimizer(model, t: dict):
+def param_groups(model, t: dict, mu_lr_mult: float = 1.0) -> list[dict]:
+    """The gamma-memory mu parameters (raw_mu) get their own group: learning rate x mu_lr_mult and no
+    weight decay (decay would pull every mu towards 0.5, i.e. a fixed memory depth). Training stops
+    after a few epochs, so at the common learning rate mu hardly leaves its initial value."""
+    mu = [p for n, p in model.named_parameters() if n.endswith("raw_mu")]
+    rest = [p for n, p in model.named_parameters() if not n.endswith("raw_mu")]
+    groups = [{"params": rest}]
+    if mu:
+        groups.append({"params": mu, "lr": t["learning_rate"] * mu_lr_mult, "weight_decay": 0.0})
+    return groups
+
+
+def make_optimizer(model, t: dict, mu_lr_mult: float = 1.0):
+    """adam: L2 penalty added to the gradient, so Adam's adaptive step sizes rescale (weaken) it;
+    adamw: decoupled weight decay (Loshchilov & Hutter), every weight shrinks by lr * weight_decay per step."""
+    groups = param_groups(model, t, mu_lr_mult)
     if t["optimizer"] == "sgd":
-        return torch.optim.SGD(model.parameters(), lr=t["learning_rate"], momentum=t["momentum"],
+        return torch.optim.SGD(groups, lr=t["learning_rate"], momentum=t["momentum"],
                                weight_decay=t["weight_decay"])
-    return torch.optim.Adam(model.parameters(), lr=t["learning_rate"], weight_decay=t["weight_decay"])
+    if t["optimizer"] == "adamw":
+        return torch.optim.AdamW(groups, lr=t["learning_rate"], weight_decay=t["weight_decay"])
+    if t["optimizer"] != "adam":
+        raise ValueError(f"training.optimizer must be adam, adamw or sgd, not {t['optimizer']!r}")
+    return torch.optim.Adam(groups, lr=t["learning_rate"], weight_decay=t["weight_decay"])
 
 
 def main():
@@ -58,6 +77,8 @@ def main():
     set_seed(cfg["seed"])
     device = get_device()
 
+    if (cfg["model"].get("feedback") or {}).get("enabled"):
+        raise SystemExit("model.feedback needs two-stage training: use main_model.rolling_select (final year 2026)")
     data = prepare(cfg)
     for s in ("train", "val"):
         ix = data.splits[s]
@@ -67,7 +88,7 @@ def main():
     val_dl = DataLoader(WindowDataset(data, "val", cfg), batch_size=256, shuffle=False)
 
     model = build_model(data, cfg).to(device)
-    opt = make_optimizer(model, t)
+    opt = make_optimizer(model, t, gamma_cfg(cfg)["mu_lr_mult"])
     print(f"{sum(p.numel() for p in model.parameters()):,} parameters on {device}")
 
     index = t["performance_index"]

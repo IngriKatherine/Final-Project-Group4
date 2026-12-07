@@ -8,7 +8,7 @@ venv/
 # Large or regenerable data
 Data/satellite/scenes/
 Data/satellite/hormuz_to_label/images/
-Data/charts/*.npz
+*.npz
 
 # Model weights (regenerate with main_model.train / input_models/satellite/s04)
 *.pt

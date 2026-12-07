@@ -4,7 +4,7 @@ headlines and speaker notes. The slide files only hold layout and charts, so the
 rewritten without touching any code.
 """
 
-PROJECT_TITLE = "Forecasting crude oil with a dual-memory LSTM that reads charts and satellite images"
+PROJECT_TITLE = "Forecasting crude oil with a dual-memory network and oil supply seen from space"
 COURSE = "Deep Learning and Fundamentals of AI, final project"
 GROUP = "Group 4"
 
@@ -28,17 +28,18 @@ REPO_URL = "https://github.com/<owner>/Final-Project-Group4"
 
 GOAL = "Forecast the price of crude oil (WTI) one day, one week and one month ahead, with one neural network."
 
-# The three branches of the main model, in the order the talk introduces them.
+# The branches of the main model, in the order the talk introduces them. Terminology follows
+# Hagan & Jafari, Neural Network Design: Deep Learning (tapped delay line, DTDNN, LSTM gates, gamma memory).
 BRANCHES = [
-    dict(key="long", name="Long memory", color="#2a78d6", net="LSTM, 2 layers",
-         window="250 trading days", inputs="WTI + 12 market drivers from FRED and Yahoo Finance",
+    dict(key="long", name="Long memory", color="#2a78d6", net="Time-delay network (DTDNN), 7 layers",
+         window="250 trading days", inputs="Daily growth of WTI + 12 market drivers from FRED and Yahoo Finance",
          role="Slow macro-financial relationships: dollar, rates, inflation, equities, gas, Brent."),
     dict(key="short", name="Short memory", color="#1baf7a", net="LSTM, 1 layer",
-         window="20 trading days", inputs="WTI + Strait of Hormuz oil supply measured from satellite images",
+         window="20 trading days", inputs="WTI growth + Strait of Hormuz oil supply measured from satellite images",
          role="The recent price path and the physical supply shock of 2026."),
-    dict(key="chart", name="Chart embedding", color="#eda100", net="CNN encoder",
+    dict(key="chart", name="Chart embedding (off)", color="#eda100", net="CNN encoder",
          window="latest 20-day chart", inputs="WTI futures OHLCV drawn as a 32 x 60 image",
-         role="Visual price patterns, as a trader reads a chart, added as 32 extra neurons."),
+         role="Tested as an ablation: 180,832 extra weights and no gain, so the branch is switched off."),
 ]
 
 # -----------------------------------------------------------------------------
@@ -66,13 +67,15 @@ SLIDES = [
                "says almost nothing about today's. The signal, if any, has to come from other information: "
                "market drivers over long horizons, and physical supply in the short run."),
     dict(key="03_approach", nav="Our approach", icon=":material/route:", section="Story",
-         headline="One network, two memories, and a picture",
-         lede="A long-memory LSTM for market drivers, a short-memory LSTM for recent prices and satellite supply, "
-              "and a CNN that turns the latest price chart into extra neurons.",
+         headline="One network, two memories",
+         lede="A time-delay network reads a year of market drivers, an LSTM reads the last month of prices and "
+              "satellite supply, and a fusion layer turns both into three forecasts.",
          speaker="model", minutes=1.0,
          notes="Walk the diagram left to right. Each branch reads a different kind of information at a different "
                "time scale; the fusion layer combines them into three forecasts. Everything is trained together "
-               "by backpropagation, so the network decides how much each branch matters."),
+               "by backpropagation, so the network decides how much each branch matters. The chart branch is "
+               "drawn dashed: we built it, tested it, and switched it off because it added no skill. The dashed "
+               "gamma branch is the experiment we are running now."),
     dict(key="04_data", nav="Data", icon=":material/database:", section="Data",
          headline="Thirteen market series, a supply series from space, and 6,500 chart images",
          lede="FRED and Yahoo Finance from 2006, Sentinel-2 satellite supply from 2023, all on one business-day "
@@ -82,12 +85,15 @@ SLIDES = [
                "satellite series only starts in 2023: before that the network sees a flag set to 0 and the series "
                "held flat, so it learns when supply information exists."),
     dict(key="05_long_memory", nav="Long and short memory", icon=":material/hub:", section="Model",
-         headline="Two LSTMs that remember on different time scales",
-         lede="The gates decide what to keep; a 250-day window carries the macro regime, a 20-day window the "
-              "recent shock.",
+         headline="Two memories on two time scales",
+         lede="Tapped delay lines give the long branch a fixed 255-day reach; the LSTM's gates let the short "
+              "branch decide what to keep from the last 20 days.",
          speaker="model", minutes=1.2,
-         notes="LSTM equations first: the forget gate is what lets the long branch hold a regime for months. "
-               "Then the two windows on one forecast day, and the parameter count of each part of the network."),
+         notes="Left: the two building blocks in the book's notation. The DTDNN puts a tapped delay line between "
+               "every layer; dilations 1, 2, 4 ... 64 double the reach per layer, so 7 layers cover 255 days with "
+               "about 22,000 weights. The LSTM keeps a constant error carousel, opened and closed by the input, "
+               "feedback (forget) and output gates. Then the two windows on one forecast day, and the parameter "
+               "count of each part."),
     dict(key="06_satellite", nav="Ships from space", icon=":material/satellite_alt:", section="Model",
          headline="Measuring oil supply by counting tankers from space",
          lede="A Faster R-CNN finds ships in Sentinel-2 images of the Strait of Hormuz; their size becomes "
@@ -98,27 +104,37 @@ SLIDES = [
                "on the Ai2 vessel dataset, fine-tuned on 300 chips of the strait itself. Then the supply series: large "
                "ships in the lanes fall sharply after 28 February."),
     dict(key="07_charts", nav="Charts as images", icon=":material/image:", section="Model",
-         headline="Reading the price chart like a trader",
+         headline="Reading the price chart like a trader: tested, then switched off",
          lede="Following Ren et al. (2024), each 20-day window of futures prices becomes a small black-and-white "
-              "chart; a CNN encodes it into 32 neurons for the fusion layer.",
-         speaker="charts", minutes=1.0,
+              "chart and a CNN encodes it into 32 neurons. The ablation showed no gain, so the main model runs "
+              "without it.",
+         speaker="charts", minutes=0.6,
          notes="Show the same 20 days as a line and as the image the CNN sees: open tick, high-low bar, close tick, "
-               "brightness for volume. Then the encoder: two conv blocks, then a dense embedding instead of the "
-               "paper's up/down classifier, trained end to end with the LSTMs."),
+               "brightness for volume. Then the result of the ablation: with the chart, 180,832 more weights and a "
+               "slightly higher RMSE on validation and test than the same network without the chart branch. "
+               "Details are on the Training slide."),
     dict(key="08_training", nav="Training", icon=":material/model_training:", section="Training",
-         headline="Forward pass, backpropagation, gradient descent",
-         lede="Mini-batches of 64 windows, a masked MSE loss on log returns, Adam with gradient clipping, and early "
-              "stopping on the validation year's performance index.",
-         speaker="model", minutes=1.2,
-         notes="Training loop in four lines, then the learning curves: training loss keeps falling, the "
-               "validation performance index bottoms out early, and that epoch is the model we keep. The "
-               "performance index is set in config.yaml: RMSE in USD by default."),
+         headline="Training decisions",
+         lede="What we decided about the data, the architecture and the training algorithm, and the experiment "
+              "behind each decision. Open \"Details\" for the evidence.",
+         speaker="model", minutes=1.8,
+         notes="Go through the six cards in one sentence each; open Details only if asked. (1) Stationarity: the "
+               "price level is close to a unit root, so we model daily log growth and convert back to a price; the "
+               "levels model was 78% worse on validation. (2) Normalization with training-set statistics and a "
+               "cap at 5 standard deviations. (3) The long memory is a DTDNN: better at 20 days with half the "
+               "weights. (4) Ablations: chart off; GPR and Trends helped on 2025 but not on 2026. (5) Minibatch "
+               "Adam, gradient clipping, L2 regularization, early stopping. (6) One validation year misled us, so "
+               "we now rank candidates over seven rolling years and keep 2026 for the end. Finish with the work in "
+               "progress: gamma memory, NARX error feedback, the weight-decay grid."),
     dict(key="09_results", nav="Results 2026", icon=":material/query_stats:", section="Results",
          headline="How well does the network forecast 2026?",
-         lede="Scored on the test year it never saw, the year of the Strait of Hormuz shock, in USD per barrel.",
+         lede="Scored on 2026, the year of the Strait of Hormuz shock, in USD per barrel, against the random walk "
+              "(tomorrow's price = today's).",
          speaker="all", minutes=1.6,
-         notes="Read the performance index per horizon, then the chart: forecast against actual through 2026, with "
-               "the closure on 28 February. Zoom on March to show how quickly each horizon reacts."),
+         notes="Read the performance index per horizon and compare it with the random walk: in a shock year that "
+               "benchmark is very hard to beat. Then the chart: forecast against actual through 2026, with the "
+               "closure on 28 February. Zoom on March to show how quickly each horizon reacts. Details compares "
+               "our networks with Constantine's LSTM + TDNN combination on the same forecasts."),
     dict(key="10_conclusions", nav="Conclusions", icon=":material/task_alt:", section="Wrap-up",
          headline="What we built, what limits it, what comes next",
          lede="One network, three kinds of information, one honest test year.",
@@ -139,6 +155,17 @@ REFERENCES = [
     "Beukema, P., et al. (2023). Satellite imagery and AI: A new era in ocean conservation, from research to deployment "
     "and impact (Ai2 Sentinel-2 vessel dataset). arXiv:2312.03207.",
     "Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. ICLR.",
+    "Hagan, M. T., & Jafari, A. Neural Network Design: Deep Learning (draft, 2026). "
+    "https://github.com/NNDesignDeepLearning/NNDesignDeepLearning (terminology used throughout).",
+    "Waibel, A., Hanazawa, T., Hinton, G., Shikano, K., & Lang, K. J. (1989). Phoneme recognition using time-delay "
+    "neural networks. IEEE Transactions on Acoustics, Speech, and Signal Processing, 37(3), 328-339.",
+    "de Vries, B., & Principe, J. C. (1992). The gamma model: A new neural model for temporal processing. "
+    "Neural Networks, 5(4), 565-576.",
+    "Dickey, D. A., & Fuller, W. A. (1979). Distribution of the estimators for autoregressive time series with a "
+    "unit root. Journal of the American Statistical Association, 74(366), 427-431.",
+    "Caldara, D., & Iacoviello, M. (2022). Measuring geopolitical risk. American Economic Review, 112(4), 1194-1225.",
+    "Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. ICLR.",
+    "Pascanu, R., Mikolov, T., & Bengio, Y. (2013). On the difficulty of training recurrent neural networks. ICML.",
     "IMF PortWatch (2026). Daily chokepoint transit calls and trade volume estimates. https://portwatch.imf.org",
     "Data: FRED (Federal Reserve Bank of St. Louis); Yahoo Finance via yfinance; Copernicus Sentinel-2 L2A via the AWS "
     "Registry of Open Data (Earth Search).",
@@ -147,12 +174,17 @@ REFERENCES = [
 
 LIMITATIONS = [
     "One test year (2026), opened by the Hormuz shock: about 240 forecasts per horizon.",
+    "Daily oil growth is close to unpredictable: on seven rolling years the best network is only 0.6% better "
+    "than the random walk (no-change forecast).",
+    "2026 was looked at during earlier project work, so it is not a fully untouched test set.",
     "The satellite series starts in 2023, so only two years of real supply data are in the training set.",
     "Sentinel-2 is optical and daytime only: cloudy dates leave gaps in the supply series.",
     "At 10 m resolution a tanker is told apart from other ships by its length only.",
 ]
 
 FUTURE_WORK = [
+    "Finish the rolling runs for gamma memory, NARX error feedback and the weight-decay grid, then run the "
+    "final 2026 check of the top five and their forecast combination once.",
     "Sentinel-1 radar to see through cloud and at night.",
     "More chokepoints and export terminals as extra supply inputs to the short-memory branch.",
     "Attention between the branches, so the network can weight supply more during shocks.",
