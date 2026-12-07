@@ -1,4 +1,10 @@
-"""Training: the loop, the settings, and the learning curves."""
+"""Training: an overview of the training decisions, each with a "Details" panel holding the evidence.
+
+Terminology follows Hagan & Jafari, Neural Network Design: Deep Learning (performance index, tapped delay
+line, focused / distributed time-delay network, gamma element, NARX series-parallel, early stopping,
+regularization).
+"""
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -10,42 +16,225 @@ KEY = "08_training"
 theme.header(KEY)
 
 cfg = L.config()
-t = cfg["training"]
+t, lm, d = cfg["training"], cfg["model"]["long_memory"], cfg["data"]
 idx = t["performance_index"]
-left, right = st.columns([1, 1.5], gap="large")
+td = lm.get("tdnn", {})
+reach = 1 + (td.get("kernel_size", 3) - 1) * sum(td.get("dilations", [1]))
 
-with left:
-    st.subheader("One training step")
-    st.code("""pred = model(x_long, x_short, chart)   # forward pass
-loss = masked_mse(pred, y)              # 3 horizons, missing targets masked
-loss.backward()                          # backpropagation (through time)
-clip_grad_norm_(params, %s)
-optimizer.step()                         # gradient-descent update""" % t["grad_clip"], language="python")
-    rows = [("Optimizer", f"{t['optimizer'].upper()}, learning rate {t['learning_rate']}, weight decay {t['weight_decay']}"),
-            ("Mini-batch", f"{t['batch_size']} windows, shuffled"),
-            ("Loss", f"{t['loss'].upper()} on standardised log returns"),
-            ("Performance index", f"{L.METRIC_LABELS[idx]} on validation, averaged over horizons"),
-            ("Early stopping", f"patience {t['patience']} epochs, max {t['max_epochs']}")]
-    st.html('<dl class="spec">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>")
 
-with right:
-    st.subheader("Learning curves")
-    h = L.training_history()
-    if h is None:
-        theme.pending("The main model has not been trained yet.", "python -m main_model.train")
-    else:
-        best = h.loc[h[f"val_{idx}"].idxmax() if idx == "dir_acc" else h[f"val_{idx}"].idxmin()]
-        fig = make_subplots(rows=1, cols=2, subplot_titles=("Loss", f"Validation {L.METRIC_LABELS[idx]}"))
-        fig.add_trace(go.Scatter(x=h.epoch, y=h.train_loss, name="train", line=dict(color=theme.BLUE)), 1, 1)
-        fig.add_trace(go.Scatter(x=h.epoch, y=h.val_loss, name="validation", line=dict(color=theme.ORANGE)), 1, 1)
-        for c, col in zip([c for c in h.columns if c.startswith(f"val_{idx}_h")], [theme.AQUA, theme.YELLOW, theme.CRUDE]):
-            fig.add_trace(go.Scatter(x=h.epoch, y=h[c], name=c.split("_")[-1], line=dict(color=col, width=1)), 1, 2)
-        fig.add_trace(go.Scatter(x=h.epoch, y=h[f"val_{idx}"], name="mean", line=dict(color=theme.INK, width=2)), 1, 2)
-        fig.add_vline(x=best.epoch, line=dict(color=theme.MUTED, dash="dash"))
-        fig.update_xaxes(title_text="Epoch")
-        fig.update_layout(legend=dict(orientation="h", y=-0.2))
-        theme.show(fig, height=380)
-        theme.figures([(f"{int(best.epoch)}", "best epoch (kept)"),
-                       (f"{best[f'val_{idx}']:.3f}", f"validation {L.METRIC_LABELS[idx]}")])
+def rmse_table(df: pd.DataFrame | None, height: int | None = None, highlight: str | None = None):
+    """Price RMSE table (USD/bbl, lower is better)."""
+    if df is None:
+        st.caption("Result file not found.")
+        return
+    sty = df.style.format(precision=3)
+    if highlight is not None and highlight in df.index:
+        sty = sty.apply(lambda r: ["font-weight: 700" if r.name == highlight else "" for _ in r], axis=1)
+    st.dataframe(sty, width="stretch", height=height or "auto")
+
+
+def card(title: str, decision: str, why: str, status: str = "yes"):
+    """status: yes (adopted) | mixed (partly decided) | pending."""
+    label = {"yes": "adopted", "mixed": "partly decided", "pending": "in progress"}[status]
+    st.markdown(f"**{title}**")
+    st.markdown(f"{theme.verdict(status, label)} {decision}", unsafe_allow_html=True)
+    st.caption(why)
+
+
+ttab = L.transform_table()
+lmt = L.long_memory_table()
+rk = L.rolling_ranking()
+
+c1, c2 = st.columns(2, gap="medium")
+
+# ---------------------------------------------------------------- 1. stationarity ---
+with c1, st.container(border=True):
+    lv = ttab.loc["Levels model (inputs level, predicts level)"] if ttab is not None else None
+    gr = ttab.loc["Growth model (inputs growth, predicts growth -> level)"] if ttab is not None else None
+    card("1 · Stationarity: model the growth, not the price level",
+         "Inputs and target are daily log growths g(t) = log(P(t) / P(t−1)); the forecast is turned back into "
+         "a price, P̂(t+h) = P(t)·exp(ĝ).",
+         "The price level behaves like a random walk (its autocorrelation is still 0.86 after 40 days), so a "
+         "network trained on 2006-2024 levels meets prices in 2026 it never saw. "
+         + (f"The levels model's RMSE was {lv.iloc[0] / gr.iloc[0] - 1:+.0%} on validation and "
+            f"{lv.iloc[1] / gr.iloc[1] - 1:+.0%} on test." if lv is not None else ""))
+    with st.expander("Details"):
+        tabs = st.tabs(["Price level", "Log growth", "ADF test", "Levels vs growth"])
+        for tab, kind in zip(tabs[:2], ("level", "growth")):
+            with tab:
+                p = L.stationarity_figure(kind)
+                if p:
+                    st.image(str(p), width="stretch")
+                else:
+                    theme.pending("Stationarity figures missing.", "python -m main_model.stationarity")
+        with tabs[2]:
+            a = L.adf()
+            if a is not None:
+                st.dataframe(a[["series", "adf_stat", "p_value", "lags", "crit_1%", "crit_5%"]]
+                             .style.format(precision=4), hide_index=True, width="stretch")
+            st.caption("Augmented Dickey-Fuller, H0 = unit root. The level only just rejects at 5% (not at 1%) and "
+                       "its ACF decays very slowly: a near unit root. The growth rejects with p ≈ 0 and its ACF is "
+                       "inside the confidence band after lag 1.")
+        with tabs[3]:
+            rmse_table(ttab, highlight="Growth model (inputs growth, predicts growth -> level)")
+            st.caption("Mean price RMSE over the three horizons, 3 seeds (main_model/transform_experiments.py).")
+
+# ---------------------------------------------------------------- 2. normalization ---
+with c2, st.container(border=True):
+    card("2 · Input normalization and capping",
+         f"Every input is normalized with the training set's mean and standard deviation, "
+         f"p̃ = (p − p_mean) / p_std, then capped at ±{d.get('input_clip')} standard deviations.",
+         "Crash days such as 20 April 2020 reach −17 standard deviations: one such net input saturates the "
+         "transfer functions and produces exploding gradients. The target itself is not capped.")
+    with st.expander("Details"):
+        st.markdown(
+            "- Statistics come from the **training set only**, so the validation and test sets never leak in.\n"
+            "- Growth transforms per input group: prices and indices log(x(t)/x(t−1)); rates x(t) − x(t−1); "
+            "satellite supply log(1 + x) growth.\n"
+            "- The satellite supply series starts in 2023: before that the inputs are held at the training mean "
+            "and a 0/1 availability flag tells the network whether supply information exists.\n"
+            "- WTI's −37.63 USD settlement on 20 April 2020 is replaced by a time interpolation of its "
+            "neighbours (a log growth of a negative price is undefined).")
+
+c1, c2 = st.columns(2, gap="medium")
+
+# ---------------------------------------------------------------- 3. long memory ---
+with c1, st.container(border=True):
+    gain = (f"Validation RMSE at 20 days {lmt.loc['TDNN', 'validation 2025, h=20']:.2f} vs "
+            f"{lmt.loc['LSTM', 'validation 2025, h=20']:.2f} USD with the LSTM, with half the weights."
+            if lmt is not None else "")
+    card("3 · Long memory: a time-delay network instead of an LSTM",
+         f"The 250-day branch is a distributed time-delay neural network (DTDNN): a tapped delay line between "
+         f"every layer, implemented as dilated 1-D convolutions (dilations {td.get('dilations')}), "
+         f"reach {reach} days.",
+         "Feedforward, so no feedback loop to keep stable and no backpropagation through 250 time steps. " + gain)
+    with st.expander("Details"):
+        st.latex(r"a^{l}(t) = \mathrm{relu}\Big(\sum_{k=0}^{2} LW^{l,l-1}_{k}\, a^{l-1}(t - k\,d_l) + b^{l}\Big),"
+                 r"\qquad d_l = 1, 2, 4, \dots, 64")
+        st.caption("Each layer is a tapped delay line with taps at t, t − d, t − 2d. Doubling d per layer reaches "
+                   f"1 + 2·(1 + 2 + … + 64) = {reach} days with 7 layers. The short memory stays an LSTM "
+                   "(20 days), and its output and the DTDNN output meet in the fusion layer.")
+        if lmt is not None:
+            st.dataframe(lmt.style.format(precision=3), width="stretch")
+        st.caption("main_model/experiments.py and ensemble_eval.py, 3 seeds. LSTM + TDNN = average of the two "
+                   "forecasts (Constantine's combination).")
+
+# ---------------------------------------------------------------- 4. pruning branches / inputs ---
+with c2, st.container(border=True):
+    card("4 · Keep only what improves the performance index",
+         "The chart CNN branch is off; the Geopolitical Risk index and Google Trends are still under review.",
+         "Each was tested as an ablation with the rest of the network fixed. The chart branch added 180,832 weights "
+         "and no skill; GPR and Trends lowered the validation RMSE but not the test RMSE.", status="mixed")
+    with st.expander("Details"):
+        tabs = st.tabs(["Chart branch", "GPR", "Google Trends"])
+        with tabs[0]:
+            rmse_table(L.chart_table())
+            st.caption("'Blank charts' feeds empty images: if the network ignored the chart, this would equal 'with "
+                       "chart'. main_model/chart_ablation.py.")
+        with tabs[1]:
+            rmse_table(L.gpr_table(), height=300, highlight="No GPR")
+            st.caption("GPR growth with publication delays of 1 to 10 days. The best validation delay (raw, 3 days) "
+                       "is not better on test: picking 1 of 20 variants on one year mostly fits noise.")
+        with tabs[2]:
+            rmse_table(L.trends_table(), highlight="Growth model, no Trends")
+            st.caption("Weekly search interest for 8 oil keywords, delays 2-30 days. "
+                       "main_model/trends_experiments.py.")
+
+c1, c2 = st.columns(2, gap="medium")
+
+# ---------------------------------------------------------------- 5. training algorithm ---
+with c1, st.container(border=True):
+    card("5 · Training algorithm",
+         f"Minibatches of {t['batch_size']}, {t['optimizer'].capitalize()} (learning rate {t['learning_rate']}), "
+         f"gradient clipping at norm {t['grad_clip']}, L2 regularization {t['weight_decay']}, early stopping "
+         f"after {t['patience']} epochs without improvement.",
+         f"Performance index F(x): mean squared error of the normalized growth over the three horizons. Early "
+         f"stopping keeps the weights with the lowest validation {L.METRIC_LABELS[idx]}.")
+    with st.expander("Details"):
+        st.code(f"""a = net(p_long, p_short)                # forward pass
+F = masked_mse(a, t)                    # performance index, 3 horizons, missing targets masked
+F.backward()                            # backpropagation (dynamic: through time in the LSTM)
+clip_grad_norm_(net.parameters(), {t['grad_clip']})
+optimizer.step()                        # Adam update of the weights and biases""", language="python")
+        h = L.training_history()
+        if h is None:
+            theme.pending("The main model has not been trained yet.", "python -m main_model.train")
+        else:
+            best = h.loc[h[f"val_{idx}"].idxmax() if idx == "dir_acc" else h[f"val_{idx}"].idxmin()]
+            fig = make_subplots(rows=1, cols=2, subplot_titles=("Performance index (loss)",
+                                                                f"Validation {L.METRIC_LABELS[idx]}"))
+            fig.add_trace(go.Scatter(x=h.epoch, y=h.train_loss, name="training set", line=dict(color=theme.BLUE)), 1, 1)
+            fig.add_trace(go.Scatter(x=h.epoch, y=h.val_loss, name="validation set", line=dict(color=theme.ORANGE)), 1, 1)
+            for c, col in zip([c for c in h.columns if c.startswith(f"val_{idx}_h")],
+                              [theme.AQUA, theme.YELLOW, theme.CRUDE]):
+                fig.add_trace(go.Scatter(x=h.epoch, y=h[c], name=c.split("_")[-1], line=dict(color=col, width=1)), 1, 2)
+            fig.add_trace(go.Scatter(x=h.epoch, y=h[f"val_{idx}"], name="mean", line=dict(color=theme.INK, width=2)), 1, 2)
+            fig.add_vline(x=best.epoch, line=dict(color=theme.MUTED, dash="dash"))
+            fig.update_xaxes(title_text="Epoch")
+            fig.update_layout(legend=dict(orientation="h", y=-0.25))
+            theme.show(fig, height=320)
+            st.caption(f"Best epoch {int(best.epoch)} (validation {L.METRIC_LABELS[idx]} {best[f'val_{idx}']:.3f}). "
+                       "The validation performance stops improving after a few epochs: the signal in daily oil "
+                       "growth is small, so the network starts to overfit quickly.")
+
+# ---------------------------------------------------------------- 6. model selection ---
+with c2, st.container(border=True):
+    top = rk.iloc[0] if rk is not None else None
+    card("6 · Model selection on rolling windows",
+         "Candidates are ranked on seven walk-forward years (2019-2025); 2026 is only used once, at the end.",
+         "Choosing on the single 2025 validation year kept picking changes that hurt 2026. The test set must "
+         "never be used to choose between networks, so the choice needs more than one year. "
+         + (f"Best of {len(rk)} candidates: {top.model} ({top.vs_rw_pct:+.1f}% RMSE vs random walk)."
+            if top is not None else ""))
+    with st.expander("Details"):
+        years = list(range(2019, 2026))
+        fig = go.Figure()
+        for y in years:
+            for (a, b, name, col) in ((2006, y - 1, "training", theme.BLUE), (y - 1, y, "validation", theme.YELLOW),
+                                       (y, y + 1, "test", theme.CRUDE)):
+                fig.add_trace(go.Bar(x=[b - a], base=[a], y=[str(y)], orientation="h", marker_color=col, name=name,
+                                     showlegend=(y == years[0]), hovertemplate=f"{name}: {a}-{b - 1}<extra></extra>"))
+        fig.update_layout(barmode="stack", xaxis_title="Year", yaxis_title="Test year",
+                          yaxis=dict(autorange="reversed"), legend=dict(orientation="h", y=-0.3))
+        theme.show(fig, height=260)
+        st.caption("For each test year Y: train to Y−2, early stopping on Y−1, forecast Y. Every candidate, "
+                   "3 seeds. The satellite inputs start in 2023, so they are off in the rolling years.")
+        if rk is not None:
+            show = rk.set_index("model")[["score", "vs_rw_pct", "h=1", "h=5", "h=20", "years_beat_rw"]].head(10)
+            st.dataframe(show.rename(columns={"score": "mean RMSE", "vs_rw_pct": "% vs RW",
+                                              "years_beat_rw": "years < RW"}).style.format(precision=3),
+                         width="stretch")
+        ens = L.rolling_ensemble()
+        if ens is not None:
+            st.markdown("**Forecast combination of the top 5**")
+            st.dataframe(ens.style.format(precision=3), width="stretch")
+            st.caption("Equal-weight and inverse-RMSE averages of the five best networks' forecasts.")
+
+# ---------------------------------------------------------------- 7. in progress ---
+with st.container(border=True):
+    st.markdown("**7 · In progress: learning the memory length, feeding back the errors, tuning regularization**")
+    a, b, c = st.columns(3, gap="medium")
+    a.markdown("**Gamma memory.** A tapped gamma memory line replaces fixed delays by gamma elements, so "
+               "training adjusts how far back the network looks (μ).")
+    b.markdown("**NARX feedback.** Past forecast errors as extra inputs, trained in the series-parallel "
+               "configuration (feedback loop opened, realized values in place of the outputs).")
+    c.markdown("**Weight decay.** A grid of regularization coefficients with AdamW (decoupled weight decay) "
+               "and dropout 0.2 / 0.4.")
+    with st.expander("Details"):
+        st.latex(r"\text{gamma element:}\quad a_k(t) = (1-\mu)\,a_k(t-1) + \mu\,a_{k-1}(t-1),"
+                 r"\qquad \text{mean depth of tap } k = k/\mu \text{ days}")
+        st.markdown(
+            "- μ = 1 gives back the ordinary tapped delay line; smaller μ means a longer memory with the same "
+            "number of weights. Our gamma branch reads 1,000 days with 8 taps per input, next to the DTDNN.\n"
+            "- First rolling run: the gamma branch was worse in 13 of 18 networks, and μ barely moved from its "
+            "initial value because early stopping ends training after a few epochs. μ now learns at 30 × the "
+            "learning rate, without weight decay; rerun pending.\n"
+            "- NARX: stage 1 makes out-of-sample forecasts on the training years by blocked cross-fitting; stage 2 "
+            "reads the error of the forecast made h days earlier, e(t) = y(t) − ŷ(t | t−h), which is known at t, "
+            "so nothing looks ahead.\n"
+            "- Adam adds the L2 term to the gradient, which its adaptive step sizes rescale; AdamW shrinks every "
+            "weight by learning rate × coefficient each step.")
+        st.caption("main_model/rolling_select.py --group gamma feedback wd; model.gamma and model.feedback in "
+                   "config.yaml.")
 
 theme.footer(KEY)

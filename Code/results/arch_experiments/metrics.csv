@@ -1,0 +1,337 @@
+split,setup,variant,model,horizon,rmse_usd
+val,"Growth model, supply inputs in levels",Base,LSTM,1,1.2832398783454677
+val,"Growth model, supply inputs in levels",Base,LSTM,5,3.0309954192587116
+val,"Growth model, supply inputs in levels",Base,LSTM,20,4.108047654048989
+val,"Growth model, supply inputs in levels",Base,TDNN,1,1.2835619507656453
+val,"Growth model, supply inputs in levels",Base,TDNN,5,2.9934146690795345
+val,"Growth model, supply inputs in levels",Base,TDNN,20,3.7572115123914562
+val,"Growth model, supply inputs in levels",Base,LSTM + TDNN,1,1.283369649276845
+val,"Growth model, supply inputs in levels",Base,LSTM + TDNN,5,3.0094965295555562
+val,"Growth model, supply inputs in levels",Base,LSTM + TDNN,20,3.9095946465316245
+val,"Growth model, supply inputs in levels",Interaction features,LSTM,1,1.2864977738941725
+val,"Growth model, supply inputs in levels",Interaction features,LSTM,5,3.0404235401792246
+val,"Growth model, supply inputs in levels",Interaction features,LSTM,20,4.198034223976357
+val,"Growth model, supply inputs in levels",Interaction features,TDNN,1,1.2794211341581403
+val,"Growth model, supply inputs in levels",Interaction features,TDNN,5,2.9543667397426714
+val,"Growth model, supply inputs in levels",Interaction features,TDNN,20,3.5153567135777375
+val,"Growth model, supply inputs in levels",Interaction features,LSTM + TDNN,1,1.2821759637219536
+val,"Growth model, supply inputs in levels",Interaction features,LSTM + TDNN,5,2.991483995956119
+val,"Growth model, supply inputs in levels",Interaction features,LSTM + TDNN,20,3.7893808315028275
+val,"Growth model, supply inputs in levels",Interaction layer,LSTM,1,1.2846412253133972
+val,"Growth model, supply inputs in levels",Interaction layer,LSTM,5,2.997783982168587
+val,"Growth model, supply inputs in levels",Interaction layer,LSTM,20,4.0546154968518255
+val,"Growth model, supply inputs in levels",Interaction layer,TDNN,1,1.2825152431360471
+val,"Growth model, supply inputs in levels",Interaction layer,TDNN,5,2.98525402745762
+val,"Growth model, supply inputs in levels",Interaction layer,TDNN,20,3.71291990413649
+val,"Growth model, supply inputs in levels",Interaction layer,LSTM + TDNN,1,1.2833689802681638
+val,"Growth model, supply inputs in levels",Interaction layer,LSTM + TDNN,5,2.9907221673141384
+val,"Growth model, supply inputs in levels",Interaction layer,LSTM + TDNN,20,3.864180157080119
+val,"Growth model, supply inputs in levels",Interaction features + layer,LSTM,1,1.2853791325288995
+val,"Growth model, supply inputs in levels",Interaction features + layer,LSTM,5,3.035822746127886
+val,"Growth model, supply inputs in levels",Interaction features + layer,LSTM,20,4.134943304010719
+val,"Growth model, supply inputs in levels",Interaction features + layer,TDNN,1,1.289567524077547
+val,"Growth model, supply inputs in levels",Interaction features + layer,TDNN,5,3.007295210141796
+val,"Growth model, supply inputs in levels",Interaction features + layer,TDNN,20,3.44243042915671
+val,"Growth model, supply inputs in levels",Interaction features + layer,LSTM + TDNN,1,1.2869270145116727
+val,"Growth model, supply inputs in levels",Interaction features + layer,LSTM + TDNN,5,3.013674340013488
+val,"Growth model, supply inputs in levels",Interaction features + layer,LSTM + TDNN,20,3.719274574756026
+val,"Growth model, supply inputs in levels",Deeper,LSTM,1,1.284603815733552
+val,"Growth model, supply inputs in levels",Deeper,LSTM,5,3.006871256067594
+val,"Growth model, supply inputs in levels",Deeper,LSTM,20,3.962157792020831
+val,"Growth model, supply inputs in levels",Deeper,TDNN,1,1.2835976893555747
+val,"Growth model, supply inputs in levels",Deeper,TDNN,5,2.9889595244654434
+val,"Growth model, supply inputs in levels",Deeper,TDNN,20,3.7634145022046996
+val,"Growth model, supply inputs in levels",Deeper,LSTM + TDNN,1,1.2839884762527265
+val,"Growth model, supply inputs in levels",Deeper,LSTM + TDNN,5,2.9959115697182166
+val,"Growth model, supply inputs in levels",Deeper,LSTM + TDNN,20,3.852802389326929
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM,1,1.284419279641155
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM,5,3.030216768398365
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM,20,4.167803886404245
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,TDNN,1,1.2803459239494621
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,TDNN,5,2.969078881526828
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,TDNN,20,3.629441522121406
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM + TDNN,1,1.2822736847035865
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM + TDNN,5,2.9956818767562585
+val,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM + TDNN,20,3.8644394135265334
+val,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM,1,1.2857729169134124
+val,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM,5,3.0412527300631162
+val,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM,20,4.223416224450257
+val,"Growth model (inputs growth, predicts growth -> level)",Base,TDNN,1,1.2938700428800063
+val,"Growth model (inputs growth, predicts growth -> level)",Base,TDNN,5,3.024061297224124
+val,"Growth model (inputs growth, predicts growth -> level)",Base,TDNN,20,3.935130299538869
+val,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM + TDNN,1,1.2890924838567857
+val,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM + TDNN,5,3.031479514938614
+val,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM + TDNN,20,4.057673002775741
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM,1,1.284236666325038
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM,5,3.034792042453449
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM,20,4.190873843500585
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,TDNN,1,1.301234920436859
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,TDNN,5,3.029227589344038
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,TDNN,20,3.513154942175835
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM + TDNN,1,1.2887067133589947
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM + TDNN,5,3.0078757926812467
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM + TDNN,20,3.758772680147357
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM,1,1.286345263970621
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM,5,3.014946862585139
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM,20,4.048114737566063
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,TDNN,1,1.3023710977253022
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,TDNN,5,3.0353206290084627
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,TDNN,20,3.843251923973599
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM + TDNN,1,1.2932460330781628
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM + TDNN,5,3.021438193868684
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM + TDNN,20,3.9212739552415092
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM,1,1.282422972889696
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM,5,3.036194908782834
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM,20,4.2036470346870995
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,TDNN,1,1.294972315568432
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,TDNN,5,3.0319690152645
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,TDNN,20,3.8540020359236746
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM + TDNN,1,1.2874870840608927
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM + TDNN,5,3.0282783278132794
+val,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM + TDNN,20,3.983308459573909
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM,1,1.2845136379827078
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM,5,3.012692565930991
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM,20,3.910309741402748
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,TDNN,1,1.2853867410255249
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,TDNN,5,3.0064037167957975
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,TDNN,20,3.7080413488299575
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM + TDNN,1,1.28485116695379
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM + TDNN,5,3.007833547067044
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM + TDNN,20,3.7888678597965453
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM,1,1.2853619766516282
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM,5,3.027960413230278
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM,20,4.113799442030246
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,TDNN,1,1.2885646105591324
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,TDNN,5,2.979464888490318
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,TDNN,20,3.7587962498298504
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM + TDNN,1,1.2852459972354957
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM + TDNN,5,2.992976571555387
+val,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM + TDNN,20,3.8860422257025493
+val,"Inputs level, predicts growth -> level",Base,LSTM,1,1.2827946021824244
+val,"Inputs level, predicts growth -> level",Base,LSTM,5,3.011665528341673
+val,"Inputs level, predicts growth -> level",Base,LSTM,20,3.8272527701372465
+val,"Inputs level, predicts growth -> level",Base,TDNN,1,1.2783450354619996
+val,"Inputs level, predicts growth -> level",Base,TDNN,5,2.9437992438579257
+val,"Inputs level, predicts growth -> level",Base,TDNN,20,3.6224880148458465
+val,"Inputs level, predicts growth -> level",Base,LSTM + TDNN,1,1.2804195603204096
+val,"Inputs level, predicts growth -> level",Base,LSTM + TDNN,5,2.975399778088936
+val,"Inputs level, predicts growth -> level",Base,LSTM + TDNN,20,3.7099083248605997
+val,"Inputs level, predicts growth -> level",Interaction features,LSTM,1,1.282872661666876
+val,"Inputs level, predicts growth -> level",Interaction features,LSTM,5,2.9246382527383714
+val,"Inputs level, predicts growth -> level",Interaction features,LSTM,20,3.86415535955973
+val,"Inputs level, predicts growth -> level",Interaction features,TDNN,1,1.2820296249290188
+val,"Inputs level, predicts growth -> level",Interaction features,TDNN,5,2.9880235199411587
+val,"Inputs level, predicts growth -> level",Interaction features,TDNN,20,3.7075277418959858
+val,"Inputs level, predicts growth -> level",Interaction features,LSTM + TDNN,1,1.2773785940991105
+val,"Inputs level, predicts growth -> level",Interaction features,LSTM + TDNN,5,2.9294877491048403
+val,"Inputs level, predicts growth -> level",Interaction features,LSTM + TDNN,20,3.565259036776527
+val,"Inputs level, predicts growth -> level",Interaction layer,LSTM,1,1.2785267632488173
+val,"Inputs level, predicts growth -> level",Interaction layer,LSTM,5,2.91374924106889
+val,"Inputs level, predicts growth -> level",Interaction layer,LSTM,20,3.9288665759104004
+val,"Inputs level, predicts growth -> level",Interaction layer,TDNN,1,1.2842666138973065
+val,"Inputs level, predicts growth -> level",Interaction layer,TDNN,5,2.956794681263359
+val,"Inputs level, predicts growth -> level",Interaction layer,TDNN,20,3.7021880660379276
+val,"Inputs level, predicts growth -> level",Interaction layer,LSTM + TDNN,1,1.2810015548370937
+val,"Inputs level, predicts growth -> level",Interaction layer,LSTM + TDNN,5,2.9306629330549314
+val,"Inputs level, predicts growth -> level",Interaction layer,LSTM + TDNN,20,3.775851387829789
+val,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM,1,1.2819157481287915
+val,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM,5,2.9936619953965002
+val,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM,20,4.049975907634835
+val,"Inputs level, predicts growth -> level",Interaction features + layer,TDNN,1,1.2806239115395461
+val,"Inputs level, predicts growth -> level",Interaction features + layer,TDNN,5,2.983512561915328
+val,"Inputs level, predicts growth -> level",Interaction features + layer,TDNN,20,3.511121741702612
+val,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM + TDNN,1,1.2798538336719394
+val,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM + TDNN,5,2.976973555349585
+val,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM + TDNN,20,3.6582385092589425
+val,"Inputs level, predicts growth -> level",Deeper,LSTM,1,1.2813133249851747
+val,"Inputs level, predicts growth -> level",Deeper,LSTM,5,2.9845036354099546
+val,"Inputs level, predicts growth -> level",Deeper,LSTM,20,3.5638718529219373
+val,"Inputs level, predicts growth -> level",Deeper,TDNN,1,1.2800827953671727
+val,"Inputs level, predicts growth -> level",Deeper,TDNN,5,2.968428004589141
+val,"Inputs level, predicts growth -> level",Deeper,TDNN,20,3.8542597711836373
+val,"Inputs level, predicts growth -> level",Deeper,LSTM + TDNN,1,1.2806368441131606
+val,"Inputs level, predicts growth -> level",Deeper,LSTM + TDNN,5,2.975813373825257
+val,"Inputs level, predicts growth -> level",Deeper,LSTM + TDNN,20,3.700826012398001
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM,1,1.280365348969846
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM,5,2.9888280668448863
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM,20,3.9235217476577637
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,TDNN,1,1.278381657722439
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,TDNN,5,2.939165542012303
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,TDNN,20,3.7098087392986345
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM + TDNN,1,1.278510158678072
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM + TDNN,5,2.9531249377485618
+val,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM + TDNN,20,3.6896073380757253
+val,-,-,Random walk,1,1.2856375251811245
+val,-,-,Random walk,5,3.033426988881552
+val,-,-,Random walk,20,4.159509426867449
+test,"Growth model, supply inputs in levels",Base,LSTM,1,3.6254445419361474
+test,"Growth model, supply inputs in levels",Base,LSTM,5,7.463301023311403
+test,"Growth model, supply inputs in levels",Base,LSTM,20,15.011061552903172
+test,"Growth model, supply inputs in levels",Base,TDNN,1,3.627397305545049
+test,"Growth model, supply inputs in levels",Base,TDNN,5,7.484869275554253
+test,"Growth model, supply inputs in levels",Base,TDNN,20,15.329318888185673
+test,"Growth model, supply inputs in levels",Base,LSTM + TDNN,1,3.6263820699878018
+test,"Growth model, supply inputs in levels",Base,LSTM + TDNN,5,7.465119084780821
+test,"Growth model, supply inputs in levels",Base,LSTM + TDNN,20,15.11179526282284
+test,"Growth model, supply inputs in levels",Interaction features,LSTM,1,3.6245105468350505
+test,"Growth model, supply inputs in levels",Interaction features,LSTM,5,7.47690026422562
+test,"Growth model, supply inputs in levels",Interaction features,LSTM,20,15.240353793962646
+test,"Growth model, supply inputs in levels",Interaction features,TDNN,1,3.6103855256486512
+test,"Growth model, supply inputs in levels",Interaction features,TDNN,5,7.458452194143681
+test,"Growth model, supply inputs in levels",Interaction features,TDNN,20,15.85759059616438
+test,"Growth model, supply inputs in levels",Interaction features,LSTM + TDNN,1,3.615255653262535
+test,"Growth model, supply inputs in levels",Interaction features,LSTM + TDNN,5,7.43919055751655
+test,"Growth model, supply inputs in levels",Interaction features,LSTM + TDNN,20,15.243322711505039
+test,"Growth model, supply inputs in levels",Interaction layer,LSTM,1,3.6255874630063145
+test,"Growth model, supply inputs in levels",Interaction layer,LSTM,5,7.447699123253888
+test,"Growth model, supply inputs in levels",Interaction layer,LSTM,20,15.173502086758875
+test,"Growth model, supply inputs in levels",Interaction layer,TDNN,1,3.620034751510393
+test,"Growth model, supply inputs in levels",Interaction layer,TDNN,5,7.4364397594940295
+test,"Growth model, supply inputs in levels",Interaction layer,TDNN,20,15.632969951398136
+test,"Growth model, supply inputs in levels",Interaction layer,LSTM + TDNN,1,3.6223773872757286
+test,"Growth model, supply inputs in levels",Interaction layer,LSTM + TDNN,5,7.434390366362105
+test,"Growth model, supply inputs in levels",Interaction layer,LSTM + TDNN,20,15.158611856544399
+test,"Growth model, supply inputs in levels",Interaction features + layer,LSTM,1,3.621316615056331
+test,"Growth model, supply inputs in levels",Interaction features + layer,LSTM,5,7.491563635392064
+test,"Growth model, supply inputs in levels",Interaction features + layer,LSTM,20,15.369857494629949
+test,"Growth model, supply inputs in levels",Interaction features + layer,TDNN,1,3.669997791309363
+test,"Growth model, supply inputs in levels",Interaction features + layer,TDNN,5,8.298483719032896
+test,"Growth model, supply inputs in levels",Interaction features + layer,TDNN,20,19.31599078817018
+test,"Growth model, supply inputs in levels",Interaction features + layer,LSTM + TDNN,1,3.630888514352139
+test,"Growth model, supply inputs in levels",Interaction features + layer,LSTM + TDNN,5,7.736535829171296
+test,"Growth model, supply inputs in levels",Interaction features + layer,LSTM + TDNN,20,16.330860303909244
+test,"Growth model, supply inputs in levels",Deeper,LSTM,1,3.6256505641596095
+test,"Growth model, supply inputs in levels",Deeper,LSTM,5,7.493675371448914
+test,"Growth model, supply inputs in levels",Deeper,LSTM,20,15.233830136389791
+test,"Growth model, supply inputs in levels",Deeper,TDNN,1,3.6381822427658492
+test,"Growth model, supply inputs in levels",Deeper,TDNN,5,7.712759141480656
+test,"Growth model, supply inputs in levels",Deeper,TDNN,20,15.876727710280713
+test,"Growth model, supply inputs in levels",Deeper,LSTM + TDNN,1,3.630856234006461
+test,"Growth model, supply inputs in levels",Deeper,LSTM + TDNN,5,7.584593207602983
+test,"Growth model, supply inputs in levels",Deeper,LSTM + TDNN,20,15.431058502482914
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM,1,3.624826330290394
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM,5,7.475282321898469
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM,20,15.136253817626542
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,TDNN,1,3.639793870179093
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,TDNN,5,7.733250724105644
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,TDNN,20,16.454001235030017
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM + TDNN,1,3.626539256440387
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM + TDNN,5,7.509345356031052
+test,"Growth model, supply inputs in levels",Deeper + interaction features + layer,LSTM + TDNN,20,15.31352061109885
+test,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM,1,3.6153263288196418
+test,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM,5,7.4581273644115385
+test,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM,20,15.049238151184923
+test,"Growth model (inputs growth, predicts growth -> level)",Base,TDNN,1,3.599147633141459
+test,"Growth model (inputs growth, predicts growth -> level)",Base,TDNN,5,7.44746944598792
+test,"Growth model (inputs growth, predicts growth -> level)",Base,TDNN,20,15.22131761645197
+test,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM + TDNN,1,3.606762831618614
+test,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM + TDNN,5,7.451929771964021
+test,"Growth model (inputs growth, predicts growth -> level)",Base,LSTM + TDNN,20,15.122903071602098
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM,1,3.6216601111583935
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM,5,7.488513349338773
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM,20,15.25270272347107
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,TDNN,1,3.6384180267641777
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,TDNN,5,7.687175729150579
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,TDNN,20,16.316322725203545
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM + TDNN,1,3.6222997463986077
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM + TDNN,5,7.535396639646223
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features,LSTM + TDNN,20,15.660440634720654
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM,1,3.60977831913801
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM,5,7.474664491158641
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM,20,15.203858544368718
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,TDNN,1,3.5769576458387564
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,TDNN,5,7.500742366829629
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,TDNN,20,15.475764741354306
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM + TDNN,1,3.5919474472927164
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM + TDNN,5,7.479841095060119
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction layer,LSTM + TDNN,20,15.282157204881308
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM,1,3.6250049389019106
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM,5,7.538676861185243
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM,20,15.423980308347673
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,TDNN,1,3.6206606538815875
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,TDNN,5,7.522767538016252
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,TDNN,20,15.484745334008155
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM + TDNN,1,3.620759392185358
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM + TDNN,5,7.516828709098334
+test,"Growth model (inputs growth, predicts growth -> level)",Interaction features + layer,LSTM + TDNN,20,15.368227683085454
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM,1,3.627851895250575
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM,5,7.591312978033035
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM,20,15.59130961875417
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,TDNN,1,3.623160274581096
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,TDNN,5,7.363616319015326
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,TDNN,20,15.06103267330157
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM + TDNN,1,3.621759249882578
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM + TDNN,5,7.427370367575174
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper,LSTM + TDNN,20,15.123118158290836
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM,1,3.624174999416105
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM,5,7.472803516619726
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM,20,15.107044722259543
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,TDNN,1,3.6326736424425516
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,TDNN,5,7.554142843442195
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,TDNN,20,15.527760010571852
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM + TDNN,1,3.6252688394640873
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM + TDNN,5,7.492215229040129
+test,"Growth model (inputs growth, predicts growth -> level)",Deeper + interaction features + layer,LSTM + TDNN,20,15.248164497354374
+test,"Inputs level, predicts growth -> level",Base,LSTM,1,3.62177829814458
+test,"Inputs level, predicts growth -> level",Base,LSTM,5,7.451584767255159
+test,"Inputs level, predicts growth -> level",Base,LSTM,20,15.07998113652179
+test,"Inputs level, predicts growth -> level",Base,TDNN,1,3.632710574343182
+test,"Inputs level, predicts growth -> level",Base,TDNN,5,7.688276208272693
+test,"Inputs level, predicts growth -> level",Base,TDNN,20,16.457729626326504
+test,"Inputs level, predicts growth -> level",Base,LSTM + TDNN,1,3.6243933675459714
+test,"Inputs level, predicts growth -> level",Base,LSTM + TDNN,5,7.512667227386339
+test,"Inputs level, predicts growth -> level",Base,LSTM + TDNN,20,15.545424855853796
+test,"Inputs level, predicts growth -> level",Interaction features,LSTM,1,3.6805892879498523
+test,"Inputs level, predicts growth -> level",Interaction features,LSTM,5,8.30787440252901
+test,"Inputs level, predicts growth -> level",Interaction features,LSTM,20,16.55767773845384
+test,"Inputs level, predicts growth -> level",Interaction features,TDNN,1,3.627893289300684
+test,"Inputs level, predicts growth -> level",Interaction features,TDNN,5,7.525514516316622
+test,"Inputs level, predicts growth -> level",Interaction features,TDNN,20,15.762185776588847
+test,"Inputs level, predicts growth -> level",Interaction features,LSTM + TDNN,1,3.640873211762489
+test,"Inputs level, predicts growth -> level",Interaction features,LSTM + TDNN,5,7.765977294577431
+test,"Inputs level, predicts growth -> level",Interaction features,LSTM + TDNN,20,16.03608654704147
+test,"Inputs level, predicts growth -> level",Interaction layer,LSTM,1,3.6158968803356757
+test,"Inputs level, predicts growth -> level",Interaction layer,LSTM,5,7.580386139497766
+test,"Inputs level, predicts growth -> level",Interaction layer,LSTM,20,15.684955990762559
+test,"Inputs level, predicts growth -> level",Interaction layer,TDNN,1,3.620192916429163
+test,"Inputs level, predicts growth -> level",Interaction layer,TDNN,5,7.60309868961545
+test,"Inputs level, predicts growth -> level",Interaction layer,TDNN,20,16.400309818379487
+test,"Inputs level, predicts growth -> level",Interaction layer,LSTM + TDNN,1,3.6176004012101224
+test,"Inputs level, predicts growth -> level",Interaction layer,LSTM + TDNN,5,7.580201863080725
+test,"Inputs level, predicts growth -> level",Interaction layer,LSTM + TDNN,20,15.996713457817995
+test,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM,1,3.639855765789628
+test,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM,5,7.791330115545069
+test,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM,20,17.519727945390922
+test,"Inputs level, predicts growth -> level",Interaction features + layer,TDNN,1,3.6259035525067733
+test,"Inputs level, predicts growth -> level",Interaction features + layer,TDNN,5,7.519040285551795
+test,"Inputs level, predicts growth -> level",Interaction features + layer,TDNN,20,15.344133816530514
+test,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM + TDNN,1,3.6246753056564467
+test,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM + TDNN,5,7.557559582128407
+test,"Inputs level, predicts growth -> level",Interaction features + layer,LSTM + TDNN,20,15.95209257056131
+test,"Inputs level, predicts growth -> level",Deeper,LSTM,1,3.6233524424004377
+test,"Inputs level, predicts growth -> level",Deeper,LSTM,5,7.4739306133499435
+test,"Inputs level, predicts growth -> level",Deeper,LSTM,20,15.281882889975346
+test,"Inputs level, predicts growth -> level",Deeper,TDNN,1,3.6230641803040977
+test,"Inputs level, predicts growth -> level",Deeper,TDNN,5,7.454746274144848
+test,"Inputs level, predicts growth -> level",Deeper,TDNN,20,15.059941049997652
+test,"Inputs level, predicts growth -> level",Deeper,LSTM + TDNN,1,3.623172826578345
+test,"Inputs level, predicts growth -> level",Deeper,LSTM + TDNN,5,7.463907109990662
+test,"Inputs level, predicts growth -> level",Deeper,LSTM + TDNN,20,15.150413965087111
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM,1,3.621495167894459
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM,5,7.456024670809375
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM,20,15.048858879570956
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,TDNN,1,3.6261237130129262
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,TDNN,5,7.492787664622081
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,TDNN,20,15.29166874436909
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM + TDNN,1,3.622356430664021
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM + TDNN,5,7.4535801469176
+test,"Inputs level, predicts growth -> level",Deeper + interaction features + layer,LSTM + TDNN,20,15.011994661445275
+test,-,-,Random walk,1,3.624415797534511
+test,-,-,Random walk,5,7.473527960185459
+test,-,-,Random walk,20,15.129074005874562
+val,Constantine's last (his setup),-,LSTM + TDNN,1,1.280948199171273
+val,Constantine's last (his setup),-,LSTM + TDNN,5,3.000828443533236
+val,Constantine's last (his setup),-,LSTM + TDNN,20,3.873333098200647
+test,Constantine's last (his setup),-,LSTM + TDNN,1,3.621599189162795
+test,Constantine's last (his setup),-,LSTM + TDNN,5,7.428503174178599
+test,Constantine's last (his setup),-,LSTM + TDNN,20,14.810065529088376

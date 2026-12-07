@@ -1,0 +1,233 @@
+{
+  "run": "supply_level_feat_lstm_s1",
+  "setup": "supply_level",
+  "variant": "feat",
+  "arch": "lstm",
+  "seed": 1,
+  "overrides": {
+    "data.interactions": true
+  },
+  "best_epoch": 1,
+  "n_params": 68739,
+  "train_seconds": 8.380568265914917,
+  "long_cols": [
+    "WTI",
+    "BRENT",
+    "USD_BROAD",
+    "UST10Y",
+    "UST2Y",
+    "FEDFUNDS",
+    "BREAKEVEN10Y",
+    "DXY",
+    "GOLD",
+    "SP500",
+    "VIX",
+    "NATGAS",
+    "XLE",
+    "BRENT_xWTI",
+    "USD_BROAD_xWTI",
+    "UST10Y_xWTI",
+    "UST2Y_xWTI",
+    "FEDFUNDS_xWTI",
+    "BREAKEVEN10Y_xWTI",
+    "DXY_xWTI",
+    "GOLD_xWTI",
+    "SP500_xWTI",
+    "VIX_xWTI",
+    "NATGAS_xWTI",
+    "XLE_xWTI"
+  ],
+  "short_cols": [
+    "WTI_RET",
+    "HZ_SAT_FLOW_MBD",
+    "HZ_SAT_ANCHOR_MBBL",
+    "HZ_SAT_LARGE_N",
+    "HZ_OBS_AGE_D",
+    "HZ_AIS_FLOW_MBD",
+    "HZ_SAT_AVAILABLE",
+    "HZ_SAT_FLOW_MBD_xWTI",
+    "HZ_SAT_ANCHOR_MBBL_xWTI",
+    "HZ_SAT_LARGE_N_xWTI",
+    "HZ_AIS_FLOW_MBD_xWTI"
+  ],
+  "val": [
+    {
+      "horizon": 1,
+      "n": 260,
+      "rmse_usd": 1.2858132000820583,
+      "mae_usd": 0.924287011490097,
+      "mape_pct": 1.4065990995974773,
+      "dir_acc": 0.5161290322580645
+    },
+    {
+      "horizon": 5,
+      "n": 256,
+      "rmse_usd": 3.0362126261697457,
+      "mae_usd": 2.175432583469521,
+      "mape_pct": 3.3127977356952156,
+      "dir_acc": 0.48627450980392156
+    },
+    {
+      "horizon": 20,
+      "n": 241,
+      "rmse_usd": 4.018166740159014,
+      "mae_usd": 3.188479302926879,
+      "mape_pct": 4.892258337670158,
+      "dir_acc": 0.6639004149377593
+    }
+  ],
+  "test": [
+    {
+      "horizon": 1,
+      "n": 237,
+      "rmse_usd": 3.6228872227496884,
+      "mae_usd": 2.451888931593786,
+      "mape_pct": 2.738780763133314,
+      "dir_acc": 0.49777777777777776
+    },
+    {
+      "horizon": 5,
+      "n": 233,
+      "rmse_usd": 7.460774736802101,
+      "mae_usd": 5.808508649664865,
+      "mape_pct": 6.435469833171255,
+      "dir_acc": 0.5493562231759657
+    },
+    {
+      "horizon": 20,
+      "n": 218,
+      "rmse_usd": 15.210320348661169,
+      "mae_usd": 11.942772317006638,
+      "mape_pct": 13.464651098836198,
+      "dir_acc": 0.40825688073394495
+    }
+  ],
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.0372673571109772,
+      "val_loss": 0.42268821597099304,
+      "val_rmse_usd": 2.7800641888036055
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.9632599253106762,
+      "val_loss": 0.48992887139320374,
+      "val_rmse_usd": 3.0252668497644515
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.8667651664566349,
+      "val_loss": 0.4627247452735901,
+      "val_rmse_usd": 3.033265915891056
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.7659289575106388,
+      "val_loss": 0.4757949709892273,
+      "val_rmse_usd": 3.1377221827087856
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.6857327263097506,
+      "val_loss": 0.5966727137565613,
+      "val_rmse_usd": 3.5833093901073023
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.6439531912674775,
+      "val_loss": 0.574255108833313,
+      "val_rmse_usd": 3.5939698727816327
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.597412515330959,
+      "val_loss": 0.5708255171775818,
+      "val_rmse_usd": 3.5630285368501133
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.5691615177972896,
+      "val_loss": 0.6170250773429871,
+      "val_rmse_usd": 3.6180070238324276
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.5375933945178986,
+      "val_loss": 0.6764383912086487,
+      "val_rmse_usd": 3.868334926776632
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.5188831308403531,
+      "val_loss": 0.7157737612724304,
+      "val_rmse_usd": 3.93008985636391
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.4950388235014838,
+      "val_loss": 0.8250476121902466,
+      "val_rmse_usd": 4.341755050154579
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.48077468332406637,
+      "val_loss": 0.6289048194885254,
+      "val_rmse_usd": 3.6619591836804197
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.460759251504331,
+      "val_loss": 0.7795969843864441,
+      "val_rmse_usd": 4.214318646780737
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.43872689777934876,
+      "val_loss": 0.7647972702980042,
+      "val_rmse_usd": 4.18346355951038
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.4383525592652527,
+      "val_loss": 0.7945613861083984,
+      "val_rmse_usd": 4.207531610127719
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.4194620269778612,
+      "val_loss": 0.86467045545578,
+      "val_rmse_usd": 4.401447008177349
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.4086647990184861,
+      "val_loss": 0.7659294605255127,
+      "val_rmse_usd": 4.1001485637464485
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.3883627526260711,
+      "val_loss": 0.71335369348526,
+      "val_rmse_usd": 3.9557600190645155
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.397749508554871,
+      "val_loss": 0.758506715297699,
+      "val_rmse_usd": 4.118485158097637
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.38185974935422073,
+      "val_loss": 0.7816479206085205,
+      "val_rmse_usd": 4.0542866755465425
+    },
+    {
+      "epoch": 21,
+      "train_loss": 0.3645557187296249,
+      "val_loss": 0.8069270849227905,
+      "val_rmse_usd": 4.159983536126423
+    }
+  ]
+}

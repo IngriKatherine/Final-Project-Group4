@@ -32,8 +32,21 @@ fig.add_annotation(x=L.HORMUZ_CLOSURE, y=1, yref="paper", text="Strait of Hormuz
 fig.update_layout(yaxis_title="USD per barrel", hovermode="x unified", legend=dict(orientation="h", y=-0.15))
 theme.show(fig, height=420)
 
-st.dataframe(m.rename(columns=L.METRIC_LABELS).style.format(precision=3), hide_index=True, width="stretch")
+rw = L.random_walk_rmse(list(m.horizon))
+if rw is not None:
+    m = m.assign(rmse_rw=rw, vs_rw=lambda x: x.rmse_usd / x.rmse_rw - 1)
+st.dataframe(m.rename(columns={**L.METRIC_LABELS, "rmse_rw": "RMSE random walk", "vs_rw": "RMSE vs random walk"})
+             .style.format(precision=3).format({"RMSE vs random walk": "{:+.1%}"}, na_rep="-"),
+             hide_index=True, width="stretch")
 st.caption("All metrics in price terms on the 2026 forecasts. Directional accuracy ignores days the price did not "
            "move (holidays carried forward).")
+
+with st.expander("Details: other networks on the same 2026 forecasts"):
+    ct = L.combo_table()
+    if ct is not None:
+        st.dataframe(ct.sort_values("test 2026").style.format(precision=3), width="stretch")
+    st.caption("Mean price RMSE over the three horizons (USD/bbl), 6 seeds per network; LSTM + TDNN = average of "
+               "the two forecasts. Sorted by test. The best network on 2025 validation is not the best on 2026: "
+               "the reason for the rolling-window selection on the Training slide. main_model/combo_experiments.py.")
 
 theme.footer(KEY)
