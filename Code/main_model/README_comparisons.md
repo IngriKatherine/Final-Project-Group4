@@ -19,6 +19,14 @@ Finished runs are skipped, so the command can be stopped and started again. Othe
 | `--setups main_lstm multi_tdnn` | run only some setups |
 | `--seeds 0 1` | other seeds (default 0 1 2) |
 | `--eval-only` | rebuild every table from saved forecasts, no training |
+| `--force` | retrain finished runs (needed after a change to the model or the data) |
+| `--deep` | deeper networks, as defined in `arch_experiments.py` |
+| `--interactions feat \| layer \| both` | input x WTI interaction features, a long x short interaction layer, or both |
+| `--supply growth \| level` | form of the satellite and AIS inputs (default: `config.yaml`) |
+
+With `--deep`, `--interactions` or `--supply`, results go to separate folders and to
+`results/comparisons_overview_<options>.md`, so they never overwrite the plain runs. The LSTM setups always
+use the LSTM and the TDNN setups the TDNN, whatever `model.long_memory.type` says in `config.yaml`.
 
 A single setup can also be run directly with `python -u -m main_model.input_ablation` (see its docstring
 for `--long-memory`, `--test-year`, `--train-end` and `--variants`).
@@ -59,6 +67,11 @@ Pesaran-Timmermann for direction. The pairs are fixed in `input_ablation.py` bef
   (also `metrics.csv`, `tests.csv`, `coverage.csv`, `rmse_vs_rw.png`).
 
 ## Findings
+
+These findings come from the model before the merge of Ingri's changes: satellite and AIS inputs in
+levels, no input cap. Main now defaults to growth inputs with a +-5 standard deviation cap; rerun with
+`--force` (`--supply level` brings the supply inputs back to levels; the cap stays on) and update the numbers below.
+
 
 1. **No version beats the random walk reliably.** Which version validation picks depends on the
    validation period, and no pick holds up on its test year with significance after correction.

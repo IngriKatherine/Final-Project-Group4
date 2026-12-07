@@ -45,6 +45,9 @@ Usage (from Code/):
         multi-year validation: train to 2021, validate 2022-2025, test 2026 -> results/input_ablation_train2021/
         runs base and "+ AIS only" (the image series start in 2023, so they would have no training data);
         add --long-memory tdnn for the TDNN version
+    python -u -m main_model.input_ablation --deep --interactions both
+        deeper networks and interactions (definitions from arch_experiments.py) -> results/input_ablation_deep_iboth/
+    --supply level | growth overrides data.inputs.supply for the satellite and AIS series
 """
 from __future__ import annotations
 
@@ -102,15 +105,21 @@ def variant_cfg(cfg: dict, variant: str) -> dict:
     return c
 
 
+def _base_col(c: str) -> str:
+    return c[:-len("_xWTI")] if c.endswith("_xWTI") else c     # interaction features (data.interactions)
+
+
 def drop_satellite(d, keep_cols=()):
-    """Remove the satellite columns (except keep_cols) from the short-memory inputs (same origins, same scaling)."""
+    """Remove the satellite columns and their x WTI interactions (except keep_cols) from the short-memory
+    inputs. Same origins, same scaling."""
     d = copy.copy(d)
-    keep = [i for i, c in enumerate(d.short_cols) if c not in SAT_COLS or c in keep_cols]
+    keep = [i for i, c in enumerate(d.short_cols) if _base_col(c) not in SAT_COLS or _base_col(c) in keep_cols]
     d.x_short = np.ascontiguousarray(d.x_short[:, keep])
     d.short_cols = [d.short_cols[i] for i in keep]
     d.stats = dict(d.stats)
+    n_scaled = len(d.stats["short_mean"])                      # interaction columns carry no scaling stats
     for k in ("short_mean", "short_std"):
-        d.stats[k] = [d.stats[k][i] for i in keep]
+        d.stats[k] = [d.stats[k][i] for i in keep if i < n_scaled]
     return d
 
 
@@ -161,6 +170,8 @@ def run(cfg: dict, variant: str, seed: int, d, device, force: bool) -> None:
 def evaluate(cfg: dict, datas: dict, seeds: list[int]):
     vs = list(datas)
     ref = datas[vs[0]]                                  # all versions share origins, targets and prices
+    if ref.target_transform != "growth":
+        raise SystemExit("input_ablation compares against the random walk in growth terms: use target_transform: growth")
     n_h = len(ref.horizons)
     rw_scaled = ((0.0 - np.asarray(ref.stats["y_mean"])) / np.asarray(ref.stats["y_std"])).astype(np.float32)
     rows, tests = [], []
@@ -247,6 +258,14 @@ def main(argv=None):
                     help="multi-year validation: train to this year, validate from the next year to 2025, test 2026")
     ap.add_argument("--long-memory", choices=["lstm", "tdnn"], default=None,
                     help="override model.long_memory.type; tdnn writes to results/input_ablation_tdnn/")
+    ap.add_argument("--deep", action="store_true",
+                    help="deeper networks, as in arch_experiments.py: long LSTM 3 layers / TDNN 11 conv layers, "
+                         "short LSTM 2 layers, fusion 2 hidden layers")
+    ap.add_argument("--interactions", choices=["feat", "layer", "both"], default=None,
+                    help="feat: every input x WTI's own input as extra inputs; layer: long x short branch "
+                         "product in the fusion; both")
+    ap.add_argument("--supply", choices=["growth", "level"], default=None,
+                    help="override data.inputs.supply (the satellite and AIS series)")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--eval-only", action="store_true")
     args = ap.parse_args(argv)
@@ -259,6 +278,21 @@ def main(argv=None):
     long_type = cfg["model"]["long_memory"].get("type", "lstm")
     if long_type != "lstm":
         FOLDER = f"input_ablation_{long_type}"
+    if args.deep or args.interactions:
+        from main_model.arch_experiments import DEEP, FEAT, LAYER
+        extra = {**(DEEP if args.deep else {}),
+                 **(FEAT if args.interactions in ("feat", "both") else {}),
+                 **(LAYER if args.interactions in ("layer", "both") else {})}
+        for dotted, value in extra.items():
+            node = cfg
+            *keys, last = dotted.split(".")
+            for k in keys:
+                node = node.setdefault(k, {})
+            node[last] = value
+        FOLDER += ("_deep" if args.deep else "") + (f"_i{args.interactions}" if args.interactions else "")
+    if args.supply:
+        cfg["data"].setdefault("inputs", {})["supply"] = args.supply
+        FOLDER += f"_supply{args.supply}"
     if args.test_year and args.train_end:
         raise SystemExit("use --test-year or --train-end, not both")
     if args.variants is None:
@@ -317,7 +351,10 @@ def main(argv=None):
     rw_t = tests[~tests.primary & ~tests.test.str.startswith("direction")]
     pt = tests[tests.test.str.startswith("direction")]
     with open(out(cfg, "summary.md"), "w") as f:
-        f.write(f"# Satellite x chart comparison (long memory: {long_type})\n\n"
+        settings = (f"long memory: {long_type}" + (", deeper" if args.deep else "")
+                    + (f", interactions: {args.interactions}" if args.interactions else "")
+                    + f", supply inputs: {cfg['data'].get('inputs', {}).get('supply', 'level')}")
+        f.write(f"# Satellite x chart comparison ({settings})\n\n"
                 f"Seeds {args.seeds}; forecasts averaged over seeds. Parameters: "
                 + ", ".join(f"{LABELS[v]} {n:,}" for v, n in params.items()) + ".\n"
                 + split_line +

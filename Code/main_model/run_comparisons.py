@@ -13,6 +13,8 @@ Setups (each is one call of main_model/input_ablation.py):
   multi_tdnn    the same with the TDNN
 
 Runs that are already finished are skipped, so the command can be stopped and started again.
+After a change to the model or the data, pass --force (or move the old results folders away first):
+otherwise the saved forecasts of the old model are reused.
 Each setup writes its own folder under results/ (summary.md, metrics.csv, tests.csv, ...).
 
 Overview (results/comparisons_overview.md): for every setup and version, R2 against the random walk in %
@@ -24,6 +26,10 @@ Usage (from Code/):
     python -u -m main_model.run_comparisons                     # everything, seeds 0 1 2
     python -u -m main_model.run_comparisons --setups main_lstm multi_tdnn
     python -m main_model.run_comparisons --eval-only            # rebuild all tables from saved forecasts
+    python -u -m main_model.run_comparisons --deep --interactions both
+        every setup with deeper networks and interactions -> results/comparisons_overview_deep_iboth.md
+        (and folders results/input_ablation*_deep_iboth*/), next to the plain results
+    --supply level | growth sets the form of the satellite and AIS inputs (default: config.yaml)
 """
 from __future__ import annotations
 
@@ -36,11 +42,11 @@ from main_model import input_ablation
 from project import load_config, path
 
 SETUPS = {
-    "main_lstm": ["--variants", "base", "sat", "chart", "both", "ais"],
+    "main_lstm": ["--long-memory", "lstm", "--variants", "base", "sat", "chart", "both", "ais"],
     "main_tdnn": ["--long-memory", "tdnn", "--variants", "base", "sat", "chart", "both", "ais"],
-    "fold2025_lstm": ["--test-year", "2025", "--variants", "base", "sat"],
+    "fold2025_lstm": ["--long-memory", "lstm", "--test-year", "2025", "--variants", "base", "sat"],
     "fold2025_tdnn": ["--long-memory", "tdnn", "--test-year", "2025", "--variants", "base", "sat"],
-    "multi_lstm": ["--train-end", "2021", "--variants", "base", "ais"],
+    "multi_lstm": ["--long-memory", "lstm", "--train-end", "2021", "--variants", "base", "ais"],
     "multi_tdnn": ["--long-memory", "tdnn", "--train-end", "2021", "--variants", "base", "ais"],
 }
 DESCRIBE = {
@@ -90,18 +96,29 @@ def main():
     ap.add_argument("--setups", nargs="+", default=list(SETUPS), choices=list(SETUPS))
     ap.add_argument("--seeds", nargs="+", default=["0", "1", "2"])
     ap.add_argument("--eval-only", action="store_true")
+    ap.add_argument("--force", action="store_true", help="retrain finished runs (after a model or data change)")
+    ap.add_argument("--deep", action="store_true", help="deeper networks in every setup")
+    ap.add_argument("--interactions", choices=["feat", "layer", "both"], default=None)
+    ap.add_argument("--supply", choices=["growth", "level"], default=None)
     args = ap.parse_args()
+    extra = ((["--deep"] if args.deep else []) + (["--interactions", args.interactions] if args.interactions else [])
+             + (["--supply", args.supply] if args.supply else []))
+    suffix = (("_deep" if args.deep else "") + (f"_i{args.interactions}" if args.interactions else "")
+              + (f"_supply{args.supply}" if args.supply else ""))
 
     folders = {}
     for setup in args.setups:
         t0 = time.time()
         print(f"\n{'=' * 100}\n{setup}: {DESCRIBE[setup]}\n{'=' * 100}", flush=True)
-        argv = SETUPS[setup] + ["--seeds", *args.seeds] + (["--eval-only"] if args.eval_only else [])
+        argv = SETUPS[setup] + extra + ["--seeds", *args.seeds] + (["--eval-only"] if args.eval_only else []) + (["--force"] if args.force else [])
         folders[setup] = input_ablation.main(argv)
         print(f"{setup} done ({(time.time() - t0) / 60:.1f} min)", flush=True)
 
     text = overview(folders)
-    f = path(load_config(), "results_dir", "comparisons_overview.md")
+    if extra:
+        text = text.replace("# Input comparisons: overview",
+                            f"# Input comparisons: overview ({' '.join(extra)})", 1)
+    f = path(load_config(), "results_dir", f"comparisons_overview{suffix}.md")
     f.write_text(text, encoding="utf-8")
     print("\n" + text + f"\n-> {f}")
 
