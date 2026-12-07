@@ -42,7 +42,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 
 from main_model.data import WindowDataset, prepare, price_metrics
-from main_model.model import build_model, get_device, predict
+from main_model.model import build_model, gamma_cfg, get_device, predict
 from main_model.significance import clark_west, diebold_mariano, holm, pesaran_timmermann
 from main_model.train import HIGHER_IS_BETTER, make_optimizer, masked_loss
 from project import load_config, path, save_json, set_seed
@@ -95,7 +95,7 @@ def fit(cfg: dict, data, seed: int, device, label: str = ""):
     t = cfg["training"]
     set_seed(seed)
     model = build_model(data, cfg).to(device)
-    opt = make_optimizer(model, t)
+    opt = make_optimizer(model, t, gamma_cfg(cfg)["mu_lr_mult"])
     train_dl = DataLoader(WindowDataset(data, "train", cfg), batch_size=t["batch_size"], shuffle=True,
                           num_workers=t["num_workers"], generator=torch.Generator().manual_seed(seed))
     val_dl = DataLoader(WindowDataset(data, "val", cfg), batch_size=256, shuffle=False)

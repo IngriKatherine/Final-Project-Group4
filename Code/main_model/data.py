@@ -283,20 +283,45 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
                     long_cols, short_cols, horizons, target_tf)
 
 
+def long_window(cfg: dict) -> int:
+    """Days of x_long cut per origin: the longest window of the long branch, the gamma branch and the
+    feedback gamma memory (main_model/model.py). Usable origins still follow the long lookback."""
+    from main_model.model import feedback_cfg, gamma_cfg
+    n = cfg["model"]["long_memory"]["lookback"]
+    ga, fb = gamma_cfg(cfg), feedback_cfg(cfg)
+    if ga["enabled"]:
+        n = max(n, ga["lookback"])
+    if fb["enabled"] and fb["memory"] == "gamma":
+        n = max(n, fb["lookback"])
+    return n
+
+
 class WindowDataset(Dataset):
-    """Cuts the long and short windows ending at each origin on the fly (no copies in memory)."""
+    """Cuts the long and short windows ending at each origin on the fly (no copies in memory).
+
+    When a gamma memory needs a longer window than the long lookback, days before the data start are
+    zeros (the training mean) and missing values inside the longer window are zeros as well.
+    """
 
     def __init__(self, data: Prepared, split: str, cfg: dict):
         self.d, self.idx = data, data.splits[split]
-        self.Ll = cfg["model"]["long_memory"]["lookback"]
+        self.Ll = long_window(cfg)
+        self.extended = self.Ll > cfg["model"]["long_memory"]["lookback"]
         self.Ls = cfg["model"]["short_memory"]["lookback"]
 
     def __len__(self):
         return len(self.idx)
 
+    def _long(self, i: int) -> np.ndarray:
+        lo = i - self.Ll + 1
+        if not self.extended:
+            return self.d.x_long[lo: i + 1]
+        x = np.nan_to_num(self.d.x_long[max(lo, 0): i + 1])
+        return np.pad(x, ((-lo, 0), (0, 0))) if lo < 0 else x
+
     def __getitem__(self, k):
         i, d = self.idx[k], self.d
-        return (torch.from_numpy(d.x_long[i - self.Ll + 1: i + 1]),
+        return (torch.from_numpy(self._long(i)),
                 torch.from_numpy(d.x_short[i - self.Ls + 1: i + 1]),
                 torch.from_numpy(d.images[d.chart_idx[i]]),
                 torch.from_numpy(d.y[i]))

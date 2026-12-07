@@ -48,7 +48,7 @@ with tab_corr:
                            hovertemplate="%{y}: %{x:.2f}<extra></extra>"))
     fig.update_layout(xaxis_title="Correlation of daily returns with WTI", xaxis_range=[-1, 1])
     theme.show(fig, height=420)
-    st.caption("Only Brent and energy stocks move closely with WTI day to day; the long-memory LSTM looks for "
+    st.caption("Only Brent and energy stocks move closely with WTI day to day; the long-memory time-delay network looks for "
                "slower relationships across 250 days.")
 
 theme.footer(KEY)
