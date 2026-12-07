@@ -1,6 +1,6 @@
-# Satellite x chart comparison (long memory: lstm)
+# Satellite x chart comparison (long memory: lstm, supply inputs: growth)
 
-Seeds [0, 1, 2]; forecasts averaged over seeds. Parameters: Base (neither) 64,387, + satellite 65,155, + chart 245,219, + both 245,987, + AIS only 64,515.
+Seeds [0, 1]; forecasts averaged over seeds. Parameters: Base (neither) 64,387, + satellite 65,155, + chart 245,219, + both 245,987, + AIS only 64,515.
 Split: train to 2024, validate 2025, test 2026.
 Plan and tests fixed in main_model/input_ablation.py before running. Choose on validation; 2026 was already seen in earlier project work.
 
@@ -16,39 +16,39 @@ Plan and tests fixed in main_model/input_ablation.py before running. Choose on v
 
 | split   | model          |   horizon |   n |   rmse_usd |   mae_usd |   dir_acc |   R2_oos_vs_RW |   seed_rmse_std |
 |:--------|:---------------|----------:|----:|-----------:|----------:|----------:|---------------:|----------------:|
-| val     | Base (neither) |         1 | 260 |     1.2856 |    0.9231 |    0.4718 |         0.0001 |          0.0023 |
-| val     | Base (neither) |         5 | 256 |     3.0522 |    2.1883 |    0.4588 |        -0.0124 |          0.0154 |
-| val     | Base (neither) |        20 | 241 |     4.4421 |    3.5733 |    0.2905 |        -0.1405 |          0.1576 |
-| val     | + satellite    |         1 | 260 |     1.2825 |    0.9219 |    0.5242 |         0.0048 |          0.0011 |
-| val     | + satellite    |         5 | 256 |     3.0257 |    2.157  |    0.5569 |         0.0051 |          0.0093 |
-| val     | + satellite    |        20 | 241 |     4.1385 |    3.2415 |    0.6141 |         0.0101 |          0.0254 |
-| val     | + chart        |         1 | 260 |     1.2932 |    0.9354 |    0.4919 |        -0.0117 |          0.0062 |
-| val     | + chart        |         5 | 256 |     3.0926 |    2.2277 |    0.4627 |        -0.0394 |          0.0131 |
-| val     | + chart        |        20 | 241 |     4.3223 |    3.403  |    0.4855 |        -0.0798 |          0.2898 |
-| val     | + both         |         1 | 260 |     1.2958 |    0.9359 |    0.4798 |        -0.0159 |          0.003  |
-| val     | + both         |         5 | 256 |     3.0653 |    2.2113 |    0.4784 |        -0.0211 |          0.0399 |
-| val     | + both         |        20 | 241 |     4.2624 |    3.3919 |    0.4772 |        -0.0501 |          0.1035 |
-| val     | + AIS only     |         1 | 260 |     1.2792 |    0.919  |    0.5524 |         0.01   |          0.0041 |
-| val     | + AIS only     |         5 | 256 |     2.9758 |    2.1083 |    0.6078 |         0.0376 |          0.053  |
-| val     | + AIS only     |        20 | 241 |     4.1689 |    3.2463 |    0.6307 |        -0.0045 |          0.0126 |
+| val     | Base (neither) |         1 | 260 |     1.2837 |    0.9214 |    0.5645 |         0.0031 |          0.0025 |
+| val     | Base (neither) |         5 | 256 |     3.0413 |    2.1832 |    0.5529 |        -0.0052 |          0.0209 |
+| val     | Base (neither) |        20 | 241 |     4.2415 |    3.3801 |    0.3983 |        -0.0398 |          0.0235 |
+| val     | + satellite    |         1 | 260 |     1.2856 |    0.9262 |    0.4839 |         0.0001 |          0.0039 |
+| val     | + satellite    |         5 | 256 |     3.0306 |    2.1733 |    0.5373 |         0.0018 |          0.0001 |
+| val     | + satellite    |        20 | 241 |     4.1514 |    3.2953 |    0.5104 |         0.0039 |          0.1291 |
+| val     | + chart        |         1 | 260 |     1.288  |    0.9293 |    0.5161 |        -0.0036 |          0.007  |
+| val     | + chart        |         5 | 256 |     3.0836 |    2.2403 |    0.451  |        -0.0334 |          0.0562 |
+| val     | + chart        |        20 | 241 |     4.0873 |    3.2892 |    0.5145 |         0.0344 |          0.0884 |
+| val     | + both         |         1 | 260 |     1.2989 |    0.9428 |    0.4798 |        -0.0208 |          0.0048 |
+| val     | + both         |         5 | 256 |     3.0747 |    2.2305 |    0.4235 |        -0.0274 |          0.0323 |
+| val     | + both         |        20 | 241 |     4.1522 |    3.2995 |    0.4689 |         0.0035 |          0.0125 |
+| val     | + AIS only     |         1 | 260 |     1.285  |    0.9278 |    0.5161 |         0.0011 |          0.0035 |
+| val     | + AIS only     |         5 | 256 |     3.0041 |    2.1168 |    0.5686 |         0.0192 |          0.0289 |
+| val     | + AIS only     |        20 | 241 |     4.0905 |    3.1343 |    0.5602 |         0.0329 |          0.0768 |
 | val     | Random walk    |         1 | 260 |     1.2856 |    0.9226 |  nan      |         0      |        nan      |
 | val     | Random walk    |         5 | 256 |     3.0334 |    2.1665 |  nan      |         0      |        nan      |
 | val     | Random walk    |        20 | 241 |     4.1595 |    3.2715 |  nan      |         0      |        nan      |
-| test    | Base (neither) |         1 | 237 |     3.6238 |    2.4487 |    0.5111 |         0.0003 |          0.0016 |
-| test    | Base (neither) |         5 | 233 |     7.4602 |    5.8084 |    0.6052 |         0.0036 |          0.006  |
-| test    | Base (neither) |        20 | 218 |    15.1165 |   11.7707 |    0.6055 |         0.0017 |          0.0061 |
-| test    | + satellite    |         1 | 237 |     3.6224 |    2.4491 |    0.5022 |         0.0011 |          0.0018 |
-| test    | + satellite    |         5 | 233 |     7.4673 |    5.8359 |    0.5021 |         0.0017 |          0.0103 |
-| test    | + satellite    |        20 | 218 |    14.9214 |   11.7705 |    0.5275 |         0.0273 |          0.1572 |
-| test    | + chart        |         1 | 237 |     3.6316 |    2.4699 |    0.4489 |        -0.004  |          0.0089 |
-| test    | + chart        |         5 | 233 |     7.4719 |    5.8344 |    0.5665 |         0.0004 |          0.0454 |
-| test    | + chart        |        20 | 218 |    15.0603 |   11.698  |    0.6284 |         0.0091 |          0.043  |
-| test    | + both         |         1 | 237 |     3.6311 |    2.4747 |    0.4622 |        -0.0037 |          0.0127 |
-| test    | + both         |         5 | 233 |     7.51   |    5.8438 |    0.5622 |        -0.0098 |          0.066  |
-| test    | + both         |        20 | 218 |    15.0225 |   11.7207 |    0.6193 |         0.014  |          0.1322 |
-| test    | + AIS only     |         1 | 237 |     3.6222 |    2.4501 |    0.4933 |         0.0012 |          0.0142 |
-| test    | + AIS only     |         5 | 233 |     7.4169 |    5.7866 |    0.5279 |         0.0151 |          0.0356 |
-| test    | + AIS only     |        20 | 218 |    14.3526 |   11.5079 |    0.656  |         0.1    |          0.715  |
+| test    | Base (neither) |         1 | 237 |     3.6234 |    2.4488 |    0.4889 |         0.0006 |          0.0016 |
+| test    | Base (neither) |         5 | 233 |     7.4685 |    5.8175 |    0.5279 |         0.0014 |          0.0038 |
+| test    | Base (neither) |        20 | 218 |    15.1103 |   11.8215 |    0.6101 |         0.0025 |          0.0248 |
+| test    | + satellite    |         1 | 237 |     3.6142 |    2.44   |    0.5422 |         0.0057 |          0.0098 |
+| test    | + satellite    |         5 | 233 |     7.462  |    5.8183 |    0.515  |         0.0031 |          0.0162 |
+| test    | + satellite    |        20 | 218 |    15.0963 |   11.834  |    0.5688 |         0.0043 |          0.002  |
+| test    | + chart        |         1 | 237 |     3.622  |    2.4684 |    0.4444 |         0.0014 |          0.0009 |
+| test    | + chart        |         5 | 233 |     7.476  |    5.8122 |    0.5279 |        -0.0007 |          0.0091 |
+| test    | + chart        |        20 | 218 |    14.9907 |   11.6562 |    0.6055 |         0.0182 |          0.2892 |
+| test    | + both         |         1 | 237 |     3.634  |    2.487  |    0.4578 |        -0.0053 |          0.0141 |
+| test    | + both         |         5 | 233 |     7.4739 |    5.8067 |    0.5322 |        -0.0001 |          0.0259 |
+| test    | + both         |        20 | 218 |    15.1056 |   11.7302 |    0.6055 |         0.0031 |          0.0403 |
+| test    | + AIS only     |         1 | 237 |     3.6214 |    2.4551 |    0.5067 |         0.0017 |          0.0014 |
+| test    | + AIS only     |         5 | 233 |     7.5355 |    5.8861 |    0.4206 |        -0.0166 |          0.1338 |
+| test    | + AIS only     |        20 | 218 |    15.4989 |   12.3641 |    0.4862 |        -0.0495 |          0.6369 |
 | test    | Random walk    |         1 | 237 |     3.6244 |    2.4479 |  nan      |         0      |        nan      |
 | test    | Random walk    |         5 | 233 |     7.4735 |    5.8249 |  nan      |         0      |        nan      |
 | test    | Random walk    |        20 | 218 |    15.1291 |   11.8579 |  nan      |         0      |        nan      |
@@ -57,115 +57,115 @@ Plan and tests fixed in main_model/input_ablation.py before running. Choose on v
 
 | split   |   horizon | test                                                |      DM |   p_value |   p_holm |      CW |   CW_p_value |   CW_p_holm |
 |:--------|----------:|:----------------------------------------------------|--------:|----------:|---------:|--------:|-------------:|------------:|
-| val     |         1 | + satellite vs Base (neither) (satellite, no chart) | -1.0174 |    0.3099 |   1      |  1.2525 |       0.1052 |      1      |
-| val     |         1 | + chart vs Base (neither) (chart, no satellite)     |  1.2173 |    0.2246 |   1      | -0.6095 |       0.7289 |      1      |
-| val     |         1 | + both vs Base (neither) (both together)            |  1.8177 |    0.0703 |   1      | -1.1402 |       0.8729 |      1      |
-| val     |         1 | + both vs + chart (satellite given chart)           |  0.4056 |    0.6854 |   1      |  0.1207 |       0.452  |      1      |
-| val     |         1 | + both vs + satellite (chart given satellite)       |  2.2315 |    0.0265 |   0.5566 | -1.6171 |       0.9471 |      1      |
-| val     |         1 | + AIS only vs Base (neither) (AIS only, no chart)   | -1.2348 |    0.218  |   1      |  1.6158 |       0.0531 |      0.8491 |
-| val     |         1 | + satellite vs + AIS only (image series given AIS)  |  0.8628 |    0.3891 |   1      | -0.604  |       0.7271 |      1      |
-| val     |         5 | + satellite vs Base (neither) (satellite, no chart) | -1.1216 |    0.2631 |   1      |  1.3601 |       0.0869 |      1      |
-| val     |         5 | + chart vs Base (neither) (chart, no satellite)     |  1.3972 |    0.1636 |   1      | -0.9192 |       0.821  |      1      |
-| val     |         5 | + both vs Base (neither) (both together)            |  0.5414 |    0.5887 |   1      |  0.2566 |       0.3987 |      1      |
-| val     |         5 | + both vs + chart (satellite given chart)           | -1.4204 |    0.1567 |   1      |  1.9347 |       0.0265 |      0.494  |
-| val     |         5 | + both vs + satellite (chart given satellite)       |  1.0374 |    0.3005 |   1      | -0.4886 |       0.6875 |      1      |
-| val     |         5 | + AIS only vs Base (neither) (AIS only, no chart)   | -1.7541 |    0.0806 |   1      |  2.0717 |       0.0191 |      0.3829 |
-| val     |         5 | + satellite vs + AIS only (image series given AIS)  |  1.8699 |    0.0626 |   1      | -1.7223 |       0.9575 |      1      |
-| val     |        20 | + satellite vs Base (neither) (satellite, no chart) | -1.5295 |    0.1275 |   1      |  2.1298 |       0.0166 |      0.3485 |
-| val     |        20 | + chart vs Base (neither) (chart, no satellite)     | -0.6352 |    0.5259 |   1      |  1.3227 |       0.093  |      1      |
-| val     |        20 | + both vs Base (neither) (both together)            | -0.9918 |    0.3223 |   1      |  1.9286 |       0.0269 |      0.494  |
-| val     |        20 | + both vs + chart (satellite given chart)           | -0.757  |    0.4498 |   1      |  1.3417 |       0.0898 |      1      |
-| val     |        20 | + both vs + satellite (chart given satellite)       |  0.4953 |    0.6208 |   1      |  0.4807 |       0.3154 |      1      |
-| val     |        20 | + AIS only vs Base (neither) (AIS only, no chart)   | -1.0771 |    0.2825 |   1      |  1.9431 |       0.026  |      0.494  |
-| val     |        20 | + satellite vs + AIS only (image series given AIS)  | -0.2626 |    0.7931 |   1      |  0.8203 |       0.206  |      1      |
-| test    |         1 | + satellite vs Base (neither) (satellite, no chart) | -0.406  |    0.6851 |   1      |  0.5152 |       0.3032 |      1      |
-| test    |         1 | + chart vs Base (neither) (chart, no satellite)     |  0.904  |    0.3669 |   1      | -0.6285 |       0.7352 |      1      |
-| test    |         1 | + both vs Base (neither) (both together)            |  1.058  |    0.2911 |   1      | -0.7183 |       0.7637 |      1      |
-| test    |         1 | + both vs + chart (satellite given chart)           | -0.068  |    0.9459 |   1      |  0.3413 |       0.3664 |      1      |
-| test    |         1 | + both vs + satellite (chart given satellite)       |  1.1646 |    0.2454 |   1      | -0.8145 |       0.7923 |      1      |
-| test    |         1 | + AIS only vs Base (neither) (AIS only, no chart)   | -0.0856 |    0.9318 |   1      |  0.6143 |       0.2695 |      1      |
-| test    |         1 | + satellite vs + AIS only (image series given AIS)  |  0.0156 |    0.9876 |   1      |  0.4393 |       0.3302 |      1      |
-| test    |         5 | + satellite vs Base (neither) (satellite, no chart) |  0.2299 |    0.8184 |   1      | -0.0734 |       0.5292 |      1      |
-| test    |         5 | + chart vs Base (neither) (chart, no satellite)     |  0.2683 |    0.7887 |   1      | -0.087  |       0.5347 |      1      |
-| test    |         5 | + both vs Base (neither) (both together)            |  0.7856 |    0.4329 |   1      | -0.6165 |       0.7312 |      1      |
-| test    |         5 | + both vs + chart (satellite given chart)           |  0.918  |    0.3596 |   1      | -0.7918 |       0.7858 |      1      |
-| test    |         5 | + both vs + satellite (chart given satellite)       |  0.6585 |    0.5109 |   1      | -0.4502 |       0.6737 |      1      |
-| test    |         5 | + AIS only vs Base (neither) (AIS only, no chart)   | -0.3139 |    0.7539 |   1      |  0.9122 |       0.1808 |      1      |
-| test    |         5 | + satellite vs + AIS only (image series given AIS)  |  0.4383 |    0.6616 |   1      |  0.121  |       0.4518 |      1      |
-| test    |        20 | + satellite vs Base (neither) (satellite, no chart) | -0.503  |    0.6154 |   1      |  0.8086 |       0.2094 |      1      |
-| test    |        20 | + chart vs Base (neither) (chart, no satellite)     | -0.3629 |    0.7171 |   1      |  0.718  |       0.2364 |      1      |
-| test    |        20 | + both vs Base (neither) (both together)            | -0.4323 |    0.6659 |   1      |  0.8764 |       0.1904 |      1      |
-| test    |        20 | + both vs + chart (satellite given chart)           | -0.3397 |    0.7344 |   1      |  0.6481 |       0.2585 |      1      |
-| test    |        20 | + both vs + satellite (chart given satellite)       |  0.3586 |    0.7203 |   1      | -0.1005 |       0.54   |      1      |
-| test    |        20 | + AIS only vs Base (neither) (AIS only, no chart)   | -1.4264 |    0.1552 |   1      |  2.3159 |       0.0103 |      0.2159 |
-| test    |        20 | + satellite vs + AIS only (image series given AIS)  |  0.9519 |    0.3422 |   1      | -0.4243 |       0.6643 |      1      |
+| val     |         1 | + satellite vs Base (neither) (satellite, no chart) |  0.7241 |    0.4697 |   1      | -0.5001 |       0.6915 |      1      |
+| val     |         1 | + chart vs Base (neither) (chart, no satellite)     |  0.5938 |    0.5531 |   1      |  0.1801 |       0.4285 |      1      |
+| val     |         1 | + both vs Base (neither) (both together)            |  1.5372 |    0.1255 |   1      | -0.5831 |       0.7201 |      1      |
+| val     |         1 | + both vs + chart (satellite given chart)           |  1.7245 |    0.0858 |   1      | -1.1362 |       0.8721 |      1      |
+| val     |         1 | + both vs + satellite (chart given satellite)       |  1.346  |    0.1795 |   1      | -0.351  |       0.6372 |      1      |
+| val     |         1 | + AIS only vs Base (neither) (AIS only, no chart)   |  0.1833 |    0.8547 |   1      |  0.6542 |       0.2565 |      1      |
+| val     |         1 | + satellite vs + AIS only (image series given AIS)  |  0.0969 |    0.9229 |   1      |  0.6607 |       0.2544 |      1      |
+| val     |         5 | + satellite vs Base (neither) (satellite, no chart) | -0.6987 |    0.4853 |   1      |  0.8958 |       0.1852 |      1      |
+| val     |         5 | + chart vs Base (neither) (chart, no satellite)     |  1.1967 |    0.2325 |   1      | -0.4714 |       0.6813 |      1      |
+| val     |         5 | + both vs Base (neither) (both together)            |  1.1263 |    0.2611 |   1      | -0.6633 |       0.7464 |      1      |
+| val     |         5 | + both vs + chart (satellite given chart)           | -0.4594 |    0.6463 |   1      |  1.3137 |       0.0945 |      1      |
+| val     |         5 | + both vs + satellite (chart given satellite)       |  1.8586 |    0.0642 |   1      | -1.4135 |       0.9212 |      1      |
+| val     |         5 | + AIS only vs Base (neither) (AIS only, no chart)   | -1.2269 |    0.221  |   1      |  1.504  |       0.0663 |      1      |
+| val     |         5 | + satellite vs + AIS only (image series given AIS)  |  1.1334 |    0.2581 |   1      | -0.813  |       0.7919 |      1      |
+| val     |        20 | + satellite vs Base (neither) (satellite, no chart) | -3.4218 |    0.0007 |   0.0154 |  3.7584 |       0.0001 |      0.0018 |
+| val     |        20 | + chart vs Base (neither) (chart, no satellite)     | -0.9486 |    0.3438 |   1      |  1.9362 |       0.0264 |      0.5284 |
+| val     |        20 | + both vs Base (neither) (both together)            | -0.5032 |    0.6153 |   1      |  1.5782 |       0.0573 |      1      |
+| val     |        20 | + both vs + chart (satellite given chart)           |  1.1913 |    0.2347 |   1      | -0.5208 |       0.6987 |      1      |
+| val     |        20 | + both vs + satellite (chart given satellite)       |  0.0042 |    0.9967 |   1      |  1.0772 |       0.1407 |      1      |
+| val     |        20 | + AIS only vs Base (neither) (AIS only, no chart)   | -0.8622 |    0.3895 |   1      |  1.5502 |       0.0605 |      1      |
+| val     |        20 | + satellite vs + AIS only (image series given AIS)  |  0.3682 |    0.7131 |   1      |  0.2629 |       0.3963 |      1      |
+| test    |         1 | + satellite vs Base (neither) (satellite, no chart) | -2.23   |    0.0267 |   0.5163 |  2.315  |       0.0103 |      0.2061 |
+| test    |         1 | + chart vs Base (neither) (chart, no satellite)     | -0.15   |    0.8809 |   1      |  0.4853 |       0.3137 |      1      |
+| test    |         1 | + both vs Base (neither) (both together)            |  0.764  |    0.4456 |   1      | -0.2391 |       0.5945 |      1      |
+| test    |         1 | + both vs + chart (satellite given chart)           |  1.3012 |    0.1945 |   1      | -0.9425 |       0.827  |      1      |
+| test    |         1 | + both vs + satellite (chart given satellite)       |  1.2308 |    0.2196 |   1      | -0.7264 |       0.7662 |      1      |
+| test    |         1 | + AIS only vs Base (neither) (AIS only, no chart)   | -0.203  |    0.8393 |   1      |  0.503  |       0.3075 |      1      |
+| test    |         1 | + satellite vs + AIS only (image series given AIS)  | -0.7211 |    0.4715 |   1      |  0.9732 |       0.1652 |      1      |
+| test    |         5 | + satellite vs Base (neither) (satellite, no chart) | -0.4389 |    0.6611 |   1      |  0.5443 |       0.2931 |      1      |
+| test    |         5 | + chart vs Base (neither) (chart, no satellite)     |  0.1354 |    0.8924 |   1      |  0.1082 |       0.4569 |      1      |
+| test    |         5 | + both vs Base (neither) (both together)            |  0.1043 |    0.917  |   1      |  0.1274 |       0.4493 |      1      |
+| test    |         5 | + both vs + chart (satellite given chart)           | -0.0576 |    0.9542 |   1      |  0.256  |       0.399  |      1      |
+| test    |         5 | + both vs + satellite (chart given satellite)       |  0.2155 |    0.8296 |   1      |  0.0144 |       0.4942 |      1      |
+| test    |         5 | + AIS only vs Base (neither) (AIS only, no chart)   |  0.6883 |    0.4919 |   1      | -0.4305 |       0.6666 |      1      |
+| test    |         5 | + satellite vs + AIS only (image series given AIS)  | -0.7576 |    0.4495 |   1      |  1.0205 |       0.1537 |      1      |
+| test    |        20 | + satellite vs Base (neither) (satellite, no chart) | -0.2683 |    0.7887 |   1      |  0.3553 |       0.3612 |      1      |
+| test    |        20 | + chart vs Base (neither) (chart, no satellite)     | -0.7204 |    0.472  |   1      |  1.0984 |       0.136  |      1      |
+| test    |        20 | + both vs Base (neither) (both together)            | -0.0259 |    0.9794 |   1      |  0.3375 |       0.3679 |      1      |
+| test    |        20 | + both vs + chart (satellite given chart)           |  0.9122 |    0.3627 |   1      | -0.7952 |       0.7867 |      1      |
+| test    |        20 | + both vs + satellite (chart given satellite)       |  0.0447 |    0.9644 |   1      |  0.2477 |       0.4022 |      1      |
+| test    |        20 | + AIS only vs Base (neither) (AIS only, no chart)   |  2.2444 |    0.0258 |   0.5163 | -1.9347 |       0.9735 |      1      |
+| test    |        20 | + satellite vs + AIS only (image series given AIS)  | -2.3983 |    0.0173 |   0.3637 |  2.9037 |       0.0018 |      0.0387 |
 
 ## Each version vs the random walk
 
 | split   |   horizon | test                          |      DM |   p_value |      CW |   CW_p_value |
 |:--------|----------:|:------------------------------|--------:|----------:|--------:|-------------:|
-| val     |         1 | Base (neither) vs random walk | -0.0633 |    0.9496 |  0.1423 |       0.4434 |
-| val     |         1 | + satellite vs random walk    | -0.8445 |    0.3992 |  1.1111 |       0.1333 |
-| val     |         1 | + chart vs random walk        |  1.1284 |    0.2602 | -0.5054 |       0.6934 |
-| val     |         1 | + both vs random walk         |  1.7381 |    0.0834 | -1.0727 |       0.8583 |
-| val     |         1 | + AIS only vs random walk     | -1.3068 |    0.1924 |  1.6788 |       0.0466 |
-| val     |         5 | Base (neither) vs random walk |  1.4517 |    0.1478 | -1.3081 |       0.9046 |
-| val     |         5 | + satellite vs random walk    | -0.4053 |    0.6856 |  0.7099 |       0.2389 |
-| val     |         5 | + chart vs random walk        |  1.7729 |    0.0774 | -1.3856 |       0.9171 |
-| val     |         5 | + both vs random walk         |  1.0792 |    0.2815 | -0.4569 |       0.6761 |
-| val     |         5 | + AIS only vs random walk     | -1.6301 |    0.1043 |  1.918  |       0.0276 |
-| val     |        20 | Base (neither) vs random walk |  2.0123 |    0.0453 | -1.769  |       0.9616 |
-| val     |        20 | + satellite vs random walk    | -0.2341 |    0.8151 |  0.8907 |       0.1865 |
-| val     |        20 | + chart vs random walk        |  0.7876 |    0.4317 | -0.1794 |       0.5712 |
-| val     |        20 | + both vs random walk         |  0.5324 |    0.5949 |  0.3102 |       0.3782 |
-| val     |        20 | + AIS only vs random walk     |  0.0501 |    0.9601 |  0.5798 |       0.281  |
-| test    |         1 | Base (neither) vs random walk | -0.8821 |    0.3786 |  0.9175 |       0.1794 |
-| test    |         1 | + satellite vs random walk    | -0.6474 |    0.518  |  0.7421 |       0.229  |
-| test    |         1 | + chart vs random walk        |  0.8393 |    0.4021 | -0.5497 |       0.7087 |
-| test    |         1 | + both vs random walk         |  0.9647 |    0.3357 | -0.6168 |       0.7313 |
-| test    |         1 | + AIS only vs random walk     | -0.1202 |    0.9044 |  0.6391 |       0.2614 |
-| test    |         5 | Base (neither) vs random walk | -0.552  |    0.5815 |  0.6664 |       0.2526 |
-| test    |         5 | + satellite vs random walk    | -0.1557 |    0.8764 |  0.3073 |       0.3793 |
-| test    |         5 | + chart vs random walk        | -0.0328 |    0.9739 |  0.226  |       0.4106 |
-| test    |         5 | + both vs random walk         |  0.5771 |    0.5644 | -0.3951 |       0.6536 |
-| test    |         5 | + AIS only vs random walk     | -0.373  |    0.7095 |  0.9764 |       0.1644 |
-| test    |        20 | Base (neither) vs random walk | -0.0553 |    0.9559 |  0.311  |       0.3779 |
-| test    |        20 | + satellite vs random walk    | -1.0856 |    0.2789 |  1.3775 |       0.0842 |
-| test    |        20 | + chart vs random walk        | -0.2877 |    0.7738 |  0.6284 |       0.2649 |
-| test    |        20 | + both vs random walk         | -0.5037 |    0.615  |  0.9138 |       0.1804 |
-| test    |        20 | + AIS only vs random walk     | -1.317  |    0.1892 |  2.2033 |       0.0138 |
+| val     |         1 | Base (neither) vs random walk | -0.5149 |    0.6071 |  0.7166 |       0.2368 |
+| val     |         1 | + satellite vs random walk    | -0.0296 |    0.9764 |  0.2378 |       0.406  |
+| val     |         1 | + chart vs random walk        |  0.2894 |    0.7725 |  0.4722 |       0.3184 |
+| val     |         1 | + both vs random walk         |  1.1942 |    0.2335 | -0.2004 |       0.5794 |
+| val     |         1 | + AIS only vs random walk     | -0.0929 |    0.9261 |  0.9214 |       0.1784 |
+| val     |         5 | Base (neither) vs random walk |  0.2822 |    0.778  |  0.1222 |       0.4514 |
+| val     |         5 | + satellite vs random walk    | -0.1894 |    0.8499 |  0.492  |       0.3114 |
+| val     |         5 | + chart vs random walk        |  1.608  |    0.1091 | -0.8067 |       0.7901 |
+| val     |         5 | + both vs random walk         |  1.7976 |    0.0734 | -1.3041 |       0.9039 |
+| val     |         5 | + AIS only vs random walk     | -1.281  |    0.2014 |  1.6257 |       0.052  |
+| val     |        20 | Base (neither) vs random walk |  2.0636 |    0.0401 | -0.1146 |       0.5456 |
+| val     |        20 | + satellite vs random walk    | -0.2103 |    0.8336 |  1.4297 |       0.0764 |
+| val     |        20 | + chart vs random walk        | -0.4669 |    0.641  |  1.2997 |       0.0969 |
+| val     |        20 | + both vs random walk         | -0.0425 |    0.9661 |  0.8349 |       0.2019 |
+| val     |        20 | + AIS only vs random walk     | -0.4234 |    0.6724 |  1.1002 |       0.1356 |
+| test    |         1 | Base (neither) vs random walk | -0.7516 |    0.453  |  0.7805 |       0.2175 |
+| test    |         1 | + satellite vs random walk    | -2.7988 |    0.0056 |  2.8864 |       0.0019 |
+| test    |         1 | + chart vs random walk        | -0.2444 |    0.8071 |  0.5735 |       0.2831 |
+| test    |         1 | + both vs random walk         |  0.6508 |    0.5158 | -0.131  |       0.5521 |
+| test    |         1 | + AIS only vs random walk     | -0.3075 |    0.7587 |  0.6129 |       0.27   |
+| test    |         5 | Base (neither) vs random walk | -0.5384 |    0.5908 |  0.6511 |       0.2575 |
+| test    |         5 | + satellite vs random walk    | -1.0512 |    0.2942 |  1.1563 |       0.1238 |
+| test    |         5 | + chart vs random walk        |  0.0424 |    0.9662 |  0.2036 |       0.4194 |
+| test    |         5 | + both vs random walk         |  0.0066 |    0.9947 |  0.2238 |       0.4115 |
+| test    |         5 | + AIS only vs random walk     |  0.6375 |    0.5244 | -0.3689 |       0.6439 |
+| test    |        20 | Base (neither) vs random walk | -0.3995 |    0.6899 |  0.6295 |       0.2645 |
+| test    |        20 | + satellite vs random walk    | -0.6221 |    0.5345 |  0.8432 |       0.1996 |
+| test    |        20 | + chart vs random walk        | -0.7626 |    0.4465 |  1.1414 |       0.1268 |
+| test    |        20 | + both vs random walk         | -0.1137 |    0.9096 |  0.4734 |       0.318  |
+| test    |        20 | + AIS only vs random walk     |  1.9318 |    0.0547 | -1.3792 |       0.9161 |
 
 ## Direction (Pesaran-Timmermann, non-overlapping origins)
 
 | split   |   horizon | test                           |   hit_rate |      PT |   PT_p_value |   n |
 |:--------|----------:|:-------------------------------|-----------:|--------:|-------------:|----:|
-| val     |         1 | direction (PT): Base (neither) |     0.4718 | -0.8889 |       0.813  | 248 |
-| val     |         1 | direction (PT): + satellite    |     0.5242 |  1.2936 |       0.0979 | 248 |
-| val     |         1 | direction (PT): + chart        |     0.4919 | -0.4163 |       0.6614 | 248 |
-| val     |         1 | direction (PT): + both         |     0.4798 | -0.7514 |       0.7738 | 248 |
-| val     |         1 | direction (PT): + AIS only     |     0.5524 |  2.0578 |       0.0198 | 248 |
-| val     |         5 | direction (PT): Base (neither) |     0.5    |  0.198  |       0.4215 |  52 |
-| val     |         5 | direction (PT): + satellite    |     0.4808 | -0.5117 |       0.6956 |  52 |
-| val     |         5 | direction (PT): + chart        |     0.4423 | -0.8408 |       0.7998 |  52 |
-| val     |         5 | direction (PT): + both         |     0.5    |  0.0549 |       0.4781 |  52 |
-| val     |         5 | direction (PT): + AIS only     |     0.5192 |  0.1195 |       0.4524 |  52 |
-| val     |        20 | direction (PT): Base (neither) |     0.3077 | -1.3703 |       0.9147 |  13 |
-| val     |        20 | direction (PT): + satellite    |     0.5385 | -0.2167 |       0.5858 |  13 |
-| val     |        20 | direction (PT): + chart        |     0.3077 | -1.3703 |       0.9147 |  13 |
-| val     |        20 | direction (PT): + both         |     0.4615 |  0.2167 |       0.4142 |  13 |
-| val     |        20 | direction (PT): + AIS only     |     0.5385 | -0.2167 |       0.5858 |  13 |
-| test    |         1 | direction (PT): Base (neither) |     0.5111 |  0.5348 |       0.2964 | 225 |
-| test    |         1 | direction (PT): + satellite    |     0.5022 | -0.4719 |       0.6815 | 225 |
-| test    |         1 | direction (PT): + chart        |     0.4489 | -1.0828 |       0.8605 | 225 |
-| test    |         1 | direction (PT): + both         |     0.4622 | -0.8544 |       0.8036 | 225 |
-| test    |         1 | direction (PT): + AIS only     |     0.4933 | -1.451  |       0.9266 | 225 |
-| test    |         5 | direction (PT): Base (neither) |     0.617  |  2.2531 |       0.0121 |  47 |
-| test    |         5 | direction (PT): + satellite    |     0.5319 |  0.2007 |       0.4204 |  47 |
-| test    |         5 | direction (PT): + chart        |     0.5106 |  0.0641 |       0.4745 |  47 |
-| test    |         5 | direction (PT): + both         |     0.5957 |  1.2683 |       0.1023 |  47 |
-| test    |         5 | direction (PT): + AIS only     |     0.5319 |  0.2595 |       0.3976 |  47 |
-| test    |        20 | direction (PT): Base (neither) |     0.7273 |  1.4552 |       0.0728 |  11 |
+| val     |         1 | direction (PT): Base (neither) |     0.5645 |  2.0322 |       0.0211 | 248 |
+| val     |         1 | direction (PT): + satellite    |     0.4839 | -0.5197 |       0.6983 | 248 |
+| val     |         1 | direction (PT): + chart        |     0.5161 |  0.532  |       0.2974 | 248 |
+| val     |         1 | direction (PT): + both         |     0.4798 | -1.0058 |       0.8427 | 248 |
+| val     |         1 | direction (PT): + AIS only     |     0.5161 |  0.7244 |       0.2344 | 248 |
+| val     |         5 | direction (PT): Base (neither) |     0.5    | -0.3839 |       0.6495 |  52 |
+| val     |         5 | direction (PT): + satellite    |     0.5962 |  1.4271 |       0.0768 |  52 |
+| val     |         5 | direction (PT): + chart        |     0.4231 | -1.1611 |       0.8772 |  52 |
+| val     |         5 | direction (PT): + both         |     0.4615 | -0.5037 |       0.6928 |  52 |
+| val     |         5 | direction (PT): + AIS only     |     0.5962 |  1.4013 |       0.0806 |  52 |
+| val     |        20 | direction (PT): Base (neither) |     0.4615 | -0.3662 |       0.6429 |  13 |
+| val     |        20 | direction (PT): + satellite    |     0.6154 |  0.824  |       0.205  |  13 |
+| val     |        20 | direction (PT): + chart        |     0.3077 | -1.3135 |       0.9055 |  13 |
+| val     |        20 | direction (PT): + both         |     0.3077 | -1.3135 |       0.9055 |  13 |
+| val     |        20 | direction (PT): + AIS only     |     0.6154 |  0.5934 |       0.2765 |  13 |
+| test    |         1 | direction (PT): Base (neither) |     0.4889 | -0.2297 |       0.5908 | 225 |
+| test    |         1 | direction (PT): + satellite    |     0.5422 |  1.4128 |       0.0789 | 225 |
+| test    |         1 | direction (PT): + chart        |     0.4444 | -1.1374 |       0.8723 | 225 |
+| test    |         1 | direction (PT): + both         |     0.4578 | -0.5591 |       0.7119 | 225 |
+| test    |         1 | direction (PT): + AIS only     |     0.5067 |  0.7596 |       0.2237 | 225 |
+| test    |         5 | direction (PT): Base (neither) |     0.5319 |  0.9108 |       0.1812 |  47 |
+| test    |         5 | direction (PT): + satellite    |     0.5957 |  1.2899 |       0.0986 |  47 |
+| test    |         5 | direction (PT): + chart        |     0.4894 | -0.2587 |       0.6021 |  47 |
+| test    |         5 | direction (PT): + both         |     0.5106 |  0.1012 |       0.4597 |  47 |
+| test    |         5 | direction (PT): + AIS only     |     0.383  | -1.9152 |       0.9723 |  47 |
+| test    |        20 | direction (PT): Base (neither) |     0.6364 |  0.4648 |       0.321  |  11 |
 | test    |        20 | direction (PT): + satellite    |     0.6364 |  1.0802 |       0.14   |  11 |
-| test    |        20 | direction (PT): + chart        |     0.7273 |  1.3419 |       0.0898 |  11 |
-| test    |        20 | direction (PT): + both         |     0.5455 | -0.1342 |       0.5534 |  11 |
-| test    |        20 | direction (PT): + AIS only     |     0.5455 | -0.8315 |       0.7972 |  11 |
+| test    |        20 | direction (PT): + chart        |     0.4545 | -0.6212 |       0.7328 |  11 |
+| test    |        20 | direction (PT): + both         |     0.6364 |  0.7454 |       0.228  |  11 |
+| test    |        20 | direction (PT): + AIS only     |     0.4545 | -1.2396 |       0.8924 |  11 |
