@@ -273,10 +273,11 @@ def rail(key: str) -> str:
 
 def header(key: str, headline: str | None = None, lede: str | None = None):
     """Top of every slide: progress rail, the slide's claim, and one supporting sentence."""
+    import loaders
     _, s = _slide(key)
     st.html(rail(key))
-    st.html(f'<h1 class="slide-headline">{html.escape(headline or s["headline"])}</h1>')
-    text = s["lede"] if lede is None else lede
+    st.html(f'<h1 class="slide-headline">{html.escape(loaders.fill(headline or s["headline"]))}</h1>')
+    text = loaders.fill(s["lede"] if lede is None else lede)
     if text:
         st.html(f'<p class="slide-lede">{html.escape(text)}</p>')
 
@@ -290,7 +291,8 @@ def footer(key: str):
     if st.session_state.get("show_notes"):
         speaker = content.ROLES.get(s["speaker"], "Everyone") if s["speaker"] != "all" else "Everyone"
         with st.expander(f"Speaker notes ({speaker}, about {s['minutes']:g} min)", expanded=True):
-            st.write(s["notes"])
+            import loaders
+            st.write(loaders.fill(s["notes"]))       # {placeholders} -> numbers from the result files
 
     with st.container(key="slide_nav"):
         c1, c2, c3 = st.columns([1, 1, 1], vertical_alignment="center")

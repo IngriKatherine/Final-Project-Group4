@@ -79,7 +79,7 @@ data:
   #   level   the raw value (standardised)
   inputs:
     market: growth          # FRED / Yahoo series and WTI's own input
-    supply: growth          # Hormuz supply quantities
+    supply: level           # Hormuz supply quantities
     gpr: growth             # Geopolitical Risk index
     trends: growth          # Google Trends (level would leak: Google scales to the full-sample maximum)
   # growth: predict log(P[t+h]/P[t]), then P_hat[t+h] = P[t]*exp(g_hat) (P[t] = last observed price)
