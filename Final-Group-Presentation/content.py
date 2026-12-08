@@ -135,15 +135,26 @@ SLIDES = [
                "benchmark is very hard to beat. Then the chart: forecast against actual through 2026, with the "
                "closure on 28 February. Zoom on March to show how quickly each horizon reacts. Details compares "
                "our networks with Constantine's LSTM + TDNN combination on the same forecasts."),
+    dict(key="11_demo", nav="Live demo", icon=":material/play_circle:", section="Demo",
+         headline="Live demo: our two networks on inputs you choose",
+         lede="Pick or upload a Sentinel-2 image and our ship detector counts the tankers; pick a day of 2026 and our "
+              "forecasting network predicts the price from what was known that day.",
+         speaker="satellite", minutes=2.0,
+         notes="Ship counter: start with the Larak-Qeshm anchorage on 16 February (rows of tankers), switch the date "
+               "to 7 April, then turn on 'Compare both dates'. Move the score threshold to show the trade-off between "
+               "false alarms and misses. If asked how the detector was built, open the toggle at the bottom: data, "
+               "feedforward, performance index, backpropagation with SGD. Time machine: 'Last day before the strait "
+               "closed', read the three forecasts, then 'Reveal what really happened': the network, like every "
+               "model trained on the past, could not see the closure coming. Then the 2026 price peak."),
     dict(key="10_conclusions", nav="Conclusions", icon=":material/task_alt:", section="Wrap-up",
          headline="What we built, what limits it, what comes next",
          lede="One network, three kinds of information, one honest test year.",
          speaker="all", minutes=0.8,
          notes="The result in one sentence per horizon, two limitations, two next steps, then open for questions."),
 ]
-TALK_MINUTES = 12
+TALK_MINUTES = 14       # 12-15 minutes allowed; the live demo adds about 2
 
-SECTIONS = ["Story", "Data", "Model", "Training", "Results", "Wrap-up"]
+SECTIONS = ["Story", "Data", "Model", "Training", "Results", "Demo", "Wrap-up"]
 
 REFERENCES = [
     "Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. Neural Computation, 9(8), 1735-1780.",

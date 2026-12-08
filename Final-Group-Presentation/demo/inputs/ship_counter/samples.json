@@ -1,0 +1,62 @@
+[
+  {
+    "id": "lane_before",
+    "place": "Shipping lane (Omani traffic-separation scheme)",
+    "date": "2026-02-16",
+    "x0": 4864,
+    "y0": 4736,
+    "size": 1024,
+    "when": "before the closure",
+    "rgb": "lane_before_rgb.png",
+    "nir": "lane_before_nir.png",
+    "no_data": 0.0,
+    "pipeline_ships": 35,
+    "pipeline_large": 7,
+    "pipeline_dwt_large": 2471465.0
+  },
+  {
+    "id": "lane_after",
+    "place": "Shipping lane (Omani traffic-separation scheme)",
+    "date": "2026-04-07",
+    "x0": 4864,
+    "y0": 4736,
+    "size": 1024,
+    "when": "after the closure",
+    "rgb": "lane_after_rgb.png",
+    "nir": "lane_after_nir.png",
+    "no_data": 0.0,
+    "pipeline_ships": 10,
+    "pipeline_large": 0,
+    "pipeline_dwt_large": 0.0
+  },
+  {
+    "id": "anchorage_before",
+    "place": "Larak-Qeshm anchorage",
+    "date": "2026-02-16",
+    "x0": 3200,
+    "y0": 0,
+    "size": 1024,
+    "when": "before the closure",
+    "rgb": "anchorage_before_rgb.png",
+    "nir": "anchorage_before_nir.png",
+    "no_data": 0.0,
+    "pipeline_ships": 46,
+    "pipeline_large": 26,
+    "pipeline_dwt_large": 1564123.0
+  },
+  {
+    "id": "anchorage_after",
+    "place": "Larak-Qeshm anchorage",
+    "date": "2026-04-07",
+    "x0": 3200,
+    "y0": 0,
+    "size": 1024,
+    "when": "after the closure",
+    "rgb": "anchorage_after_rgb.png",
+    "nir": "anchorage_after_nir.png",
+    "no_data": 0.0,
+    "pipeline_ships": 18,
+    "pipeline_large": 10,
+    "pipeline_dwt_large": 661366.0
+  }
+]
