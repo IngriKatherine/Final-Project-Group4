@@ -19,7 +19,7 @@ TEAM = [
 ROLES = {
     "data": "[data owner]",
     "model": "[main model owner]",
-    "charts": "[chart CNN owner]",
+    "charts": "Constantine Zhang",
     "satellite": "Ingri Katherine Quevedo Rocha",
 }
 
@@ -110,8 +110,12 @@ SLIDES = [
               "without it.",
          speaker="charts", minutes=0.6,
          notes="Show the same 20 days as a line and as the image the CNN sees: open tick, high-low bar, close tick, "
-               "brightness for volume. Then the result of the ablation: with the chart, 180,832 more weights and a "
-               "slightly higher RMSE on validation and test than the same network without the chart branch. "
+               "brightness for volume. On its own, the paper's CNN did not predict direction reliably better than "
+               "the random walk on our data. Inside the main model we ran an ablation with three seeds: the chart "
+               "branch adds 180,832 weights and makes validation RMSE worse, with both an LSTM and a TDNN long "
+               "memory. A blank-chart check shows the network does lean on the images (20-day validation RMSE "
+               "rises from 4.26 to 6.42 when they are replaced by an average chart), so it learns patterns from "
+               "them that do not carry over to new years. That is why the branch is off. "
                "Details are on the Training slide."),
     dict(key="08_training", nav="Training", icon=":material/model_training:", section="Training",
          headline="Training decisions",
@@ -179,6 +183,8 @@ LIMITATIONS = [
     "2026 was looked at during earlier project work, so it is not a fully untouched test set.",
     "The satellite series starts in 2023, so only two years of real supply data are in the training set.",
     "Sentinel-2 is optical and daytime only: cloudy dates leave gaps in the supply series.",
+    "The 2026 closure pushed the supply inputs far outside their training range (AIS flow averages about 3 "
+    "million barrels a day in 2026, against 16 to 21 in 2019 to 2025), so the network has to extrapolate.",
     "At 10 m resolution a tanker is told apart from other ships by its length only.",
 ]
 
