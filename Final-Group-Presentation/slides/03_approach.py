@@ -15,6 +15,7 @@ lm, sm = cfg["model"]["long_memory"], cfg["model"]["short_memory"]
 ga, chart_on = cfg["model"].get("gamma", {}), cfg["model"]["chart"].get("enabled", True)
 td = lm.get("tdnn", {})
 NL = r"\n"                                         # line break inside a graphviz label (backslash + n)
+supply_form = "levels" if cfg["data"].get("inputs", {}).get("supply", "growth") == "level" else "growth"
 if lm.get("type", "lstm") == "tdnn":
     reach = 1 + (td.get("kernel_size", 3) - 1) * sum(td.get("dilations", [1]))
     long_label = NL.join(["Long memory: DTDNN", f"{len(td.get('dilations', []))} layers of tapped delay lines",
@@ -32,7 +33,7 @@ digraph {{
         fontsize=11, fontcolor="{theme.INK}", margin="0.16,0.08"];
   edge [color="{theme.MUTED}", arrowsize=0.6];
   mk [label="Daily growth of WTI + 12 drivers{NL}{lm['lookback']} days (FRED, Yahoo)"];
-  sp [label="WTI growth + Hormuz supply{NL}{sm['lookback']} days (Sentinel-2, AIS)"];
+  sp [label="WTI growth + Hormuz supply ({supply_form}){NL}{sm['lookback']} days (Sentinel-2, AIS)"];
   ch [label="Latest 20-day{NL}WTI chart image", {chart_style}];
   l1 [label="{long_label}", color="{theme.BLUE}"];
   l2 [label="Short memory: LSTM{NL}{sm['num_layers']} layer x {sm['hidden_size']}", color="{theme.AQUA}"];
@@ -54,7 +55,7 @@ for col, b in zip(cols, content.BRANCHES):
           <div class="models">{html.escape(b['net'])}, {html.escape(b['window'])}</div>
           <dl>
             <dt>Reads</dt><dd>{html.escape(b['inputs'])}</dd>
-            <dt>Captures</dt><dd>{html.escape(b['role'])}</dd>
+            <dt>Captures</dt><dd>{html.escape(L.fill(b['role']))}</dd>
           </dl>
         </div>""")
 
