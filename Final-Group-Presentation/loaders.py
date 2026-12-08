@@ -348,3 +348,91 @@ def test_metrics() -> pd.DataFrame | None:
 @st.cache_data
 def test_predictions(h: int) -> pd.DataFrame | None:
     return _csv(RESULTS / f"test_predictions_h{h}.csv", parse_dates=["origin_date", "target_date"])
+
+
+# -----------------------------------------------------------------------------
+# Numbers inside the speaker notes and lists of content.py: written there as {placeholders}
+# -----------------------------------------------------------------------------
+def chart_extra_weights() -> int:
+    """Weights the chart branch adds: the CNN encoder plus its share of the first fusion layer."""
+    cfg = config()
+    c = cfg["model"]["chart"]
+    H, W = cfg["charts"]["height"], 3 * cfg["charts"]["window"]
+    n, c_in = 0, 1
+    for f in c["channels"]:                                  # conv + batch norm, then 2x2 max-pool
+        n += c_in * f * 9 + f + 2 * f
+        H, W, c_in = (H - 2) // 2, (W - 2) // 2, f
+    n += c_in * H * W * c["embedding_dim"] + c["embedding_dim"]
+    return n + c["embedding_dim"] * cfg["model"]["fusion"]["hidden_size"]
+
+
+def comparison_folder() -> str:
+    """The input_ablation run that matches config.yaml (long-memory type and supply form)."""
+    cfg = config()
+    tdnn = cfg["model"]["long_memory"].get("type", "lstm") == "tdnn"
+    level = cfg["data"].get("inputs", {}).get("supply", "growth") == "level"
+    return "input_ablation" + ("_tdnn" if tdnn else "") + ("_supplylevel" if level else "")
+
+
+@st.cache_data
+def note_values() -> dict:
+    """Values for the {placeholders} in content.py, computed from the result files. Missing ones stay as text."""
+    v = {"chart_extra": f"{chart_extra_weights():,}"}
+    m = test_metrics()
+    if m is not None:
+        rw = random_walk_rmse(list(m.horizon))
+        if rw is not None:
+            for h, a, b in zip(m.horizon, m.rmse_usd, rw):
+                v[f"vs_h{h}"] = f"{a / b - 1:+.1%}"
+            vs20 = m.rmse_usd.iloc[-1] / rw[-1] - 1
+        v["dir_mean"] = f"{m.dir_acc.mean():.0%}"
+    c = _csv(RESULTS / comparison_folder() / "metrics.csv")
+    val20 = None
+    if c is not None:
+        r = c[(c.split == "val") & (c.model == "+ satellite")].set_index("horizon").R2_oos_vs_RW
+        if len(r):
+            val20 = float(r.iloc[-1])
+            v["val_r2_h20"] = f"{val20:+.0%}"
+    if m is not None and "vs_h20" in v:
+        if vs20 > 0 and val20 is not None and val20 > 0:
+            v["h20_story"] = (f"On 2025 the same network looked {val20:.0%} better than the random walk at 20 days "
+                              "(R²): the Hormuz shock reversed the medium-term trends it had learned.")
+        elif vs20 <= 0:
+            v["h20_story"] = "At 20 days it is ahead of the random walk on 2026 as well."
+        else:
+            v["h20_story"] = ""
+    rk = rolling_ranking()
+    if rk is not None and len(rk):
+        x = float(rk.iloc[0].vs_rw_pct)
+        v["rolling_vs"] = f"only {-x:.1f}% better than" if x < 0 else f"{x:.1f}% worse than"
+    tt = transform_table()
+    lvl, grw = "Levels model (inputs level, predicts level)", "Growth model (inputs growth, predicts growth -> level)"
+    if tt is not None and lvl in tt.index and grw in tt.index:
+        v["levels_val"] = f"{tt.loc[lvl].iloc[0] / tt.loc[grw].iloc[0] - 1:.0%}"
+    pc = param_counts()
+    v["long_params"] = f"{next(iter(pc.values())):,}"
+    chs = charts()
+    if chs is not None:
+        v["n_charts"] = f"{len(chs[0]):,}"
+    lv = levels()
+    if "HZ_AIS_FLOW_MBD" in lv:
+        ais = lv["HZ_AIS_FLOW_MBD"].groupby(lv.index.year).mean()
+        if 2026 in ais.index:
+            v["ais_2026"] = f"{ais.loc[2026]:.0f}"
+            before = ais.loc[2019:2025]
+            if len(before):
+                v["ais_before"] = f"{before.min():.0f} to {before.max():.0f}"
+    ch = _csv(RESULTS / "chart_ablation" / "metrics.csv")
+    if ch is not None:
+        t = _by_horizon(ch, "model", "val")
+        for key, name in (("chart_h20", "Main model, with chart"), ("blank_h20", "With chart, blank charts")):
+            if name in t.index:
+                v[key] = f"{t.loc[name, 'h=20']:.2f}"
+    return v
+
+
+def fill(text: str) -> str:
+    """Replace {name} placeholders with note_values(); a value whose result file is missing reads [missing result]."""
+    import re
+    vals = note_values()
+    return re.sub(r"\{(\w+)\}", lambda mt: vals.get(mt.group(1), "[missing result]"), text)

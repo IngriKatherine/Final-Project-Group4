@@ -1,0 +1,4 @@
+split,origins,with_satellite,share,first_satellite_day
+train,3923,0,0.0,
+val,1042,773,0.742,2023-01-13
+test,237,237,1.0,2026-01-01

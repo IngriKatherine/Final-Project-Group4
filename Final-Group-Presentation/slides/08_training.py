@@ -45,6 +45,22 @@ ttab = L.transform_table()
 lmt = L.long_memory_table()
 rk = L.rolling_ranking()
 
+
+def sat_rows(folder: str, split: str):
+    """'+ satellite' rows of a comparison run (main_model/input_ablation.py), or None."""
+    m = L._csv(L.RESULTS / folder / "metrics.csv")
+    if m is None:
+        return None
+    r = m[(m.split == split) & (m.model == "+ satellite")].sort_values("horizon")
+    return r if len(r) else None
+
+
+sat_val = {a: sat_rows(f, "val") for a, f in (("tdnn", "input_ablation_tdnn_supplylevel"),
+                                              ("lstm", "input_ablation_supplylevel"))}
+sat_test = {a: sat_rows(f, "test") for a, f in (("tdnn", "input_ablation_tdnn_supplylevel"),
+                                                ("lstm", "input_ablation_supplylevel"))}
+have_sat = all(v is not None for v in (*sat_val.values(), *sat_test.values()))
+
 c1, c2 = st.columns(2, gap="medium")
 
 # ---------------------------------------------------------------- 1. stationarity ---
@@ -52,8 +68,11 @@ with c1, st.container(border=True):
     lv = ttab.loc["Levels model (inputs level, predicts level)"] if ttab is not None else None
     gr = ttab.loc["Growth model (inputs growth, predicts growth -> level)"] if ttab is not None else None
     card("1 · Stationarity: model the growth, not the price level",
-         "Inputs and target are daily log growths g(t) = log(P(t) / P(t−1)); the forecast is turned back into "
-         "a price, P̂(t+h) = P(t)·exp(ĝ).",
+         ("Market inputs" if d.get("inputs", {}).get("supply") == "level" else "Inputs") +
+         " and target are daily log growths g(t) = log(P(t) / P(t−1)); the forecast is turned back into "
+         "a price, P̂(t+h) = P(t)·exp(ĝ)." +
+         (" The satellite supply inputs stay in levels (card 2)." if d.get("inputs", {}).get("supply") == "level"
+          else ""),
          "The price level behaves like a random walk (its autocorrelation is still 0.86 after 40 days), so a "
          "network trained on 2006-2024 levels meets prices in 2026 it never saw. "
          + (f"The levels model's RMSE was {lv.iloc[0] / gr.iloc[0] - 1:+.0%} on validation and "
@@ -83,14 +102,19 @@ with c1, st.container(border=True):
 with c2, st.container(border=True):
     card("2 · Input normalization and capping",
          f"Every input is normalized with the training set's mean and standard deviation, "
-         f"p̃ = (p − p_mean) / p_std, then capped at ±{d.get('input_clip')} standard deviations.",
+         f"p̃ = (p − p_mean) / p_std, then capped at ±{d.get('input_clip')} standard deviations."
+         + (" The satellite supply inputs enter as levels, chosen over growth on validation."
+            if d.get("inputs", {}).get("supply") == "level" else ""),
          "Crash days such as 20 April 2020 reach −17 standard deviations: one such net input saturates the "
          "transfer functions and produces exploding gradients. The target itself is not capped.")
     with st.expander("Details"):
         st.markdown(
             "- Statistics come from the **training set only**, so the validation and test sets never leak in.\n"
             "- Growth transforms per input group: prices and indices log(x(t)/x(t−1)); rates x(t) − x(t−1); "
-            "satellite supply log(1 + x) growth.\n"
+            + ("satellite supply as levels (normalized), chosen over log(1 + x) growth on validation: as a growth, "
+               "the 2026 closure is one capped day; as a level, it stays visible for months.\n"
+               if d.get("inputs", {}).get("supply") == "level" else "satellite supply log(1 + x) growth.\n")
+            +
             "- The satellite supply series starts in 2023: before that the inputs are held at the training mean "
             "and a 0/1 availability flag tells the network whether supply information exists.\n"
             "- WTI's −37.63 USD settlement on 20 April 2020 is replaced by a time interpolation of its "
@@ -103,11 +127,22 @@ with c1, st.container(border=True):
     gain = (f"Validation RMSE at 20 days {lmt.loc['TDNN', 'validation 2025, h=20']:.2f} vs "
             f"{lmt.loc['LSTM', 'validation 2025, h=20']:.2f} USD with the LSTM, with half the weights."
             if lmt is not None else "")
-    card("3 · Long memory: a time-delay network instead of an LSTM",
-         f"The 250-day branch is a distributed time-delay neural network (DTDNN): a tapped delay line between "
-         f"every layer, implemented as dilated 1-D convolutions (dilations {td.get('dilations')}), "
-         f"reach {reach} days.",
-         "Feedforward, so no feedback loop to keep stable and no backpropagation through 250 time steps. " + gain)
+    if lm.get("type", "lstm") == "lstm":
+        card("3 · Long memory: an LSTM, after testing a time-delay network",
+             f"The 250-day branch is an LSTM, {lm['num_layers']} layers of {lm['hidden_size']} units. The "
+             f"alternative, a distributed time-delay network (DTDNN, dilations {td.get('dilations')}, reach "
+             f"{reach} days), was tested in every comparison.",
+             "The DTDNN had the lower validation error " + (f"({gain[0].lower()}{gain[1:].rstrip('.')}) " if gain else "") +
+             "but was worse than the random walk on 2026 in every setup, while the LSTM stayed level with it.")
+    else:
+        levels_note = (f" With the satellite inputs in levels: mean validation RMSE {sat_val['tdnn'].rmse_usd.mean():.2f} "
+                       f"vs {sat_val['lstm'].rmse_usd.mean():.2f} USD with an LSTM." if have_sat else "")
+        card("3 · Long memory: a time-delay network instead of an LSTM",
+             f"The 250-day branch is a distributed time-delay neural network (DTDNN): a tapped delay line between "
+             f"every layer, implemented as dilated 1-D convolutions (dilations {td.get('dilations')}), "
+             f"reach {reach} days.",
+             " ".join(x for x in ("Feedforward, so no feedback loop to keep stable and no backpropagation "
+                                  "through 250 time steps.", gain, levels_note.strip()) if x))
     with st.expander("Details"):
         st.latex(r"a^{l}(t) = \mathrm{relu}\Big(\sum_{k=0}^{2} LW^{l,l-1}_{k}\, a^{l-1}(t - k\,d_l) + b^{l}\Big),"
                  r"\qquad d_l = 1, 2, 4, \dots, 64")
@@ -117,14 +152,21 @@ with c1, st.container(border=True):
         if lmt is not None:
             st.dataframe(lmt.style.format(precision=3), width="stretch")
         st.caption("main_model/experiments.py and ensemble_eval.py, 3 seeds. LSTM + TDNN = average of the two "
-                   "forecasts (Constantine's combination).")
+                   "forecasts (Constantine's combination). The same pattern, DTDNN ahead on validation and behind "
+                   "on 2026, held in every later comparison (main_model/README_comparisons.md)."
+                   + (f" With the satellite inputs in levels, 20-day R² against the random walk on 2026: "
+                      f"{sat_test['tdnn'].R2_oos_vs_RW.iloc[-1]:+.1%} (DTDNN) vs {sat_test['lstm'].R2_oos_vs_RW.iloc[-1]:+.1%} "
+                      f"(LSTM). The test year is reported, never used to choose." if have_sat else ""))
 
 # ---------------------------------------------------------------- 4. pruning branches / inputs ---
 with c2, st.container(border=True):
     card("4 · Keep only what improves the performance index",
-         "The chart CNN branch is off; the Geopolitical Risk index and Google Trends are still under review.",
-         "Each was tested as an ablation with the rest of the network fixed. The chart branch added 180,832 weights "
-         "and no skill; GPR and Trends lowered the validation RMSE but not the test RMSE.", status="mixed")
+         "The chart CNN branch is off; deeper networks and interaction features are not used; the Geopolitical "
+         "Risk index and Google Trends are still under review.",
+         "Each was tested as an ablation with the rest of the network fixed. The chart branch added "
+         f"{L.chart_extra_weights():,} weights "
+         "and no skill; deeper networks with interactions doubled the weights without helping on 2026; GPR and "
+         "Trends lowered the validation RMSE but not the test RMSE.", status="mixed")
     with st.expander("Details"):
         tabs = st.tabs(["Chart branch", "GPR", "Google Trends"])
         with tabs[0]:
@@ -198,7 +240,8 @@ with c2, st.container(border=True):
                           yaxis=dict(autorange="reversed"), legend=dict(orientation="h", y=-0.3))
         theme.show(fig, height=260)
         st.caption("For each test year Y: train to Y−2, early stopping on Y−1, forecast Y. Every candidate, "
-                   "3 seeds. The satellite inputs start in 2023, so they are off in the rolling years.")
+                   "3 seeds. The satellite inputs start in 2023, so they are off in the rolling years, and the "
+                   "choices about them (levels rather than growth) are made on the 2025 validation year.")
         if rk is not None:
             show = rk.set_index("model")[["score", "vs_rw_pct", "h=1", "h=5", "h=20", "years_beat_rw"]].head(10)
             st.dataframe(show.rename(columns={"score": "mean RMSE", "vs_rw_pct": "% vs RW",
@@ -225,7 +268,7 @@ with st.container(border=True):
                  r"\qquad \text{mean depth of tap } k = k/\mu \text{ days}")
         st.markdown(
             "- μ = 1 gives back the ordinary tapped delay line; smaller μ means a longer memory with the same "
-            "number of weights. Our gamma branch reads 1,000 days with 8 taps per input, next to the DTDNN.\n"
+            "number of weights. Our gamma branch reads 1,000 days with 8 taps per input, next to the long memory.\n"
             "- First rolling run: the gamma branch was worse in 13 of 18 networks, and μ barely moved from its "
             "initial value because early stopping ends training after a few epochs. μ now learns at 30 × the "
             "learning rate, without weight decay; rerun pending.\n"
