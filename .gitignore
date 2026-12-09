@@ -9,9 +9,12 @@ venv/
 Data/satellite/scenes/
 Data/satellite/hormuz_to_label/images/
 *.npz
+!Data/charts/wti_charts.npz
 
 # Model weights (regenerate with main_model.train / input_models/satellite/s04)
 *.pt
+# ...except the ones the presentation demo needs
+!Code/results/main_model.pt
 
 # OS / editor
 .DS_Store
