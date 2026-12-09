@@ -375,9 +375,46 @@ def comparison_folder() -> str:
 
 
 @st.cache_data
+# -----------------------------------------------------------------------------
+# Futures-curve model (annex): volatility test and the price input
+# -----------------------------------------------------------------------------
+@st.cache_data
+def vol_pooled() -> pd.DataFrame | None:
+    """input_models/curve/kim_vol_test.py: QLIKE pooled over the rolling years, curve model vs each benchmark."""
+    return _csv(RESULTS / "curve" / "vol_test" / "pooled.csv")
+
+
+@st.cache_data
+def vol_by_year() -> pd.DataFrame | None:
+    return _csv(RESULTS / "curve" / "vol_test" / "by_year.csv")
+
+
+@st.cache_data
+def kalman_check() -> pd.DataFrame | None:
+    """main_model/kalman_check.py: base model vs base + curve states, rolling years."""
+    return _csv(RESULTS / "rolling_select" / "kalman_check.csv")
+
+
+def _vol_values() -> dict:
+    v = {}
+    p = vol_pooled()
+    if p is not None:
+        for _, r in p[p.key.isin(["heston", "har", "garch", "naive"])].iterrows():
+            v[f"vol_{r.key}_h{int(r.horizon)}"] = f"{-r['k3v_scaled vs this %']:.0f}%"
+            v[f"vol_{r.key}_years_h{int(r.horizon)}"] = f"{int(r['years k3v_scaled better'])}/{int(r.years)}"
+    k = kalman_check()
+    if k is not None:
+        best = k[k.base == k.base.iloc[0]]
+        sb, sk = best.score_base.mean(), best.score_kalman.mean()
+        v["kalman_score"] = f"{sk / sb - 1:+.1%}"
+        v["kalman_h20"] = f"{best[best.horizon == 20].change_pct.iloc[0]:+.1f}%"
+        v["kalman_base"] = str(k.base.iloc[0])
+    return v
+
+
 def note_values() -> dict:
     """Values for the {placeholders} in content.py, computed from the result files. Missing ones stay as text."""
-    v = {"chart_extra": f"{chart_extra_weights():,}"}
+    v = {"chart_extra": f"{chart_extra_weights():,}", **_vol_values()}
     m = test_metrics()
     if m is not None:
         rw = random_walk_rmse(list(m.horizon))

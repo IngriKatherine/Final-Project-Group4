@@ -11,7 +11,7 @@ GROUP = "Group 4"
 TEAM = [
     "Ingri Katherine Quevedo Rocha",
     "Aditi Shukla",
-    "Aidan Carslisle",
+    "Aidan Carlisle",
     "Constantine Zhang",
 ]
 
@@ -21,6 +21,7 @@ ROLES = {
     "model": "[main model owner]",
     "charts": "[chart CNN owner]",
     "satellite": "Ingri Katherine Quevedo Rocha",
+    "curve": "Aidan Carlisle",
 }
 
 # TODO: paste the GitHub URL once the repository is public.
@@ -151,10 +152,24 @@ SLIDES = [
          lede="One network, three kinds of information, one honest test year.",
          speaker="all", minutes=0.8,
          notes="The result in one sentence per horizon, two limitations, two next steps, then open for questions."),
+    # Backup slide for questions: not part of the talk (minutes=0, not counted in the slide total).
+    dict(key="12_volatility", nav="Futures curve and volatility", icon=":material/ssid_chart:", section="Annex",
+         headline="Backup: the direction of oil is hard to forecast, the size of its moves is not",
+         lede="A three-factor model of the futures curve, refitted every year, does not improve the price "
+              "forecast, but it forecasts the size of the next month's moves better than the network.",
+         speaker="curve", minutes=0,
+         notes="Only for questions. Price first: we gave the main model the curve model's states (short-term and "
+               "long-term factor, probability of a high-volatility regime) as extra long-memory inputs. Over the "
+               "seven rolling years the RMSE got worse ({kalman_score} on {kalman_base}, {kalman_h20} at 20 days), "
+               "so they are not in the model. Volatility second: the same curve model, asked how large the next "
+               "20 days' moves will be, has a {vol_heston_h20} lower forecast loss than our network with a "
+               "volatility head, and beats HAR in {vol_har_years_h20} rolling years at 20 days ({vol_har_h20} "
+               "lower loss). Against GARCH and HAR the differences are not statistically significant. This does "
+               "not change the price forecast; it could give it an uncertainty band."),
 ]
 TALK_MINUTES = 14       # 12-15 minutes allowed; the live demo adds about 2
 
-SECTIONS = ["Story", "Data", "Model", "Training", "Results", "Demo", "Wrap-up"]
+SECTIONS = ["Story", "Data", "Model", "Training", "Results", "Demo", "Wrap-up", "Annex"]
 
 REFERENCES = [
     "Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. Neural Computation, 9(8), 1735-1780.",
