@@ -105,11 +105,14 @@ SLIDES = [
          notes="Following Ren et al. (2024) and Jiang, Kelly and Xiu (2023), each 20-day window of WTI futures "
                "prices and volume is drawn as a 32 x 60 pixel image. A convolutional encoder turns the image into "
                "32 features that join the rest of the network. The two examples: 20 days before a large drop and "
-               "20 days before a large rise. What we found: the network does use the images (blank charts make it "
-               "much worse: {chart_h20} -> {blank_h20} USD at 20 days), but they add {chart_extra} weights and did "
-               "not improve the forecast, so the final model leaves this branch off. It still shows deep learning "
-               "can read the same visual patterns people do, and it is an honest ablation result. (The code encodes "
-               "chart images with a CNN; it does not predict the next pixels.)"),
+               "20 days before a large rise, picked after the fact: ask the room whether they could call them from "
+               "the picture. The rise is the start of the Hormuz closure, news that no chart contains. What we "
+               "found: on its own, the paper's CNN did not predict direction better than the random walk in our "
+               "replication. Inside our network it is used (blank charts make it much worse: {chart_h20} -> "
+               "{blank_h20} USD at 20 days), but it adds {chart_extra} weights and the same network without it "
+               "forecasts better: chart patterns from 2006 to 2024 did not carry over to new years. So the final "
+               "model leaves this branch off. (The code encodes chart images with a CNN; it does not predict the "
+               "next pixels.)"),
     dict(key="06_model", nav="6 · Demand and the model", icon=":material/hub:", section="Model",
          headline="Demand variables and the full model",
          lede="A long memory for the markets and a short memory for supply, joined into one forecast.",
