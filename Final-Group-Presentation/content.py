@@ -11,7 +11,7 @@ GROUP = "Group 4"
 TEAM = [
     "Ingri Katherine Quevedo Rocha",
     "Aditi Shukla",
-    "Aidan Carslisle",
+    "Aidan Carlisle",
     "Constantine Zhang",
 ]
 
@@ -75,7 +75,7 @@ SLIDES = [
                "time scale; the fusion layer combines them into three forecasts. Everything is trained together "
                "by backpropagation, so the network decides how much each branch matters. The chart branch is "
                "drawn dashed: we built it, tested it, and switched it off because it added no skill. The dashed "
-               "gamma branch is the experiment we are running now."),
+               "gamma branch is the same story: tested on seven rolling years, worse in 15 of 18 networks."),
     dict(key="04_data", nav="Data", icon=":material/database:", section="Data",
          headline="Thirteen market series, a supply series from space, and 6,500 chart images",
          lede="FRED and Yahoo Finance from 2006, Sentinel-2 satellite supply from 2023, all on one business-day "
@@ -101,8 +101,10 @@ SLIDES = [
          speaker="satellite", minutes=1.4,
          notes="Why Hormuz: about a fifth of the world's oil, effectively closed after 28 February 2026, and many "
                "tankers crossed with AIS switched off, so ship-tracking data went dark. The detector: pre-trained "
-               "on the Ai2 vessel dataset, fine-tuned on 300 chips of the strait itself. Then the supply series: large "
-               "ships in the lanes fall sharply after 28 February."),
+               "on the Ai2 vessel dataset (AP 0.82 on hand-labelled chips), fine-tuned on 300 chips of the strait "
+               "itself, whose labels are stage 1's boxes, not hand-corrected. Then the supply series: large ships in "
+               "the lanes fall sharply after 28 February. Be honest about what it measures: the level drop of the "
+               "closure, not week-to-week traffic (weekly correlation with AIS is about zero)."),
     dict(key="07_charts", nav="Charts as images", icon=":material/image:", section="Model",
          headline="Reading the price chart like a trader: tested, then switched off",
          lede="Following Ren et al. (2024), each 20-day window of futures prices becomes a small black-and-white "
@@ -123,18 +125,21 @@ SLIDES = [
                "levels model was 78% worse on validation. (2) Normalization with training-set statistics and a "
                "cap at 5 standard deviations. (3) The long memory is a DTDNN: better at 20 days with half the "
                "weights. (4) Ablations: chart off; GPR and Trends helped on 2025 but not on 2026. (5) Minibatch "
-               "Adam, gradient clipping, L2 regularization, early stopping. (6) One validation year misled us, so "
-               "we now rank candidates over seven rolling years and keep 2026 for the end. Finish with the work in "
-               "progress: gamma memory, NARX error feedback, the weight-decay grid."),
+               "Adam, gradient clipping, L2 regularization, early stopping. (6) The best model was chosen on the 2025 "
+               "validation year; because one year misled us before, we checked its architecture on seven rolling "
+               "years, and the DTDNN came out on top. Finish with what did not work: gamma memory and the "
+               "forget-gate bias made things worse, the ensemble added 0.1%, and NARX and the weight-decay grid were "
+               "not run because no network clearly beat the random walk."),
     dict(key="09_results", nav="Results 2026", icon=":material/query_stats:", section="Results",
-         headline="How well does the network forecast 2026?",
-         lede="Scored on 2026, the year of the Strait of Hormuz shock, in USD per barrel, against the random walk "
-              "(tomorrow's price = today's).",
+         headline="How well does our best model forecast 2026?",
+         lede="The best model (DTDNN + satellite supply in levels) scored on 2026, the year of the Strait of Hormuz "
+              "shock, in USD per barrel, against the random walk (tomorrow's price = today's).",
          speaker="all", minutes=1.6,
          notes="Read the performance index per horizon and compare it with the random walk: in a shock year that "
                "benchmark is very hard to beat. Then the chart: forecast against actual through 2026, with the "
-               "closure on 28 February. Zoom on March to show how quickly each horizon reacts. Details compares "
-               "our networks with Constantine's LSTM + TDNN combination on the same forecasts."),
+               "closure on 28 February. The headline numbers average 3 seeds: level with the random walk at 1 and "
+               "5 days, 1.3% worse at 20 days. Zoom on March to show how quickly each horizon reacts. Details "
+               "shows how much one seed varies and compares our networks with the LSTM + TDNN combination."),
     dict(key="11_demo", nav="Live demo", icon=":material/play_circle:", section="Demo",
          headline="Live demo: our two networks on inputs you choose",
          lede="Pick or upload a Sentinel-2 image and our ship detector counts the tankers; pick a day of 2026 and our "
@@ -148,56 +153,86 @@ SLIDES = [
                "model trained on the past, could not see the closure coming. Then the 2026 price peak."),
     dict(key="10_conclusions", nav="Conclusions", icon=":material/task_alt:", section="Wrap-up",
          headline="What we built, what limits it, what comes next",
-         lede="One network, three kinds of information, one honest test year.",
+         lede="One best model, two memories, one honest test year; everything else was an experiment.",
          speaker="all", minutes=0.8,
          notes="The result in one sentence per horizon, two limitations, two next steps, then open for questions."),
+    dict(key="11_comparisons", nav="What else we tested", icon=":material/table_chart:", section="Annex",
+         headline="Backup: what else we tested",
+         lede="Every input and architecture comparison, scored against the random walk on the validation year "
+              "and on 2026. Positive = better than the random walk.",
+         speaker="charts", minutes=0,
+         notes="Only for questions. Each row is one version, forecasts averaged over seeds. Point to the pattern: "
+               "gains on validation rarely survive 2026, satellite inputs work better as levels, AIS alone breaks "
+               "down in the closure, deeper networks do not help, and the chart never helps."),
 ]
 TALK_MINUTES = 14       # 12-15 minutes allowed; the live demo adds about 2
 
-SECTIONS = ["Story", "Data", "Model", "Training", "Results", "Demo", "Wrap-up"]
+SECTIONS = ["Story", "Data", "Model", "Training", "Results", "Demo", "Wrap-up", "Annex"]
 
 REFERENCES = [
+    "Hagan, M. T., & Jafari, A. Neural Network Design: Deep Learning (draft, 2026). "
+    "https://github.com/NNDesignDeepLearning/NNDesignDeepLearning (terminology used throughout).",
+    "Alquist, R., Kilian, L., & Vigfusson, R. J. (2013). Forecasting the price of oil. Handbook of Economic "
+    "Forecasting, Vol. 2, 427-507.",
+    "Kilian, L. (2009). Not all oil price shocks are alike. American Economic Review, 99(3), 1053-1069.",
     "Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. Neural Computation, 9(8), 1735-1780.",
+    "Waibel, A., Hanazawa, T., Hinton, G., Shikano, K., & Lang, K. J. (1989). Phoneme recognition using time-delay "
+    "neural networks. IEEE Transactions on Acoustics, Speech, and Signal Processing, 37(3), 328-339.",
+    "van den Oord, A., et al. (2016). WaveNet: A generative model for raw audio. arXiv:1609.03499.",
+    "de Vries, B., & Principe, J. C. (1992). The gamma model: A new neural model for temporal processing. "
+    "Neural Networks, 5(4), 565-576.",
+    "Gers, F. A., Schmidhuber, J., & Cummins, F. (2000). Learning to forget: Continual prediction with LSTM. "
+    "Neural Computation, 12(10), 2451-2471.",
+    "Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. ICLR.",
+    "Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. ICLR.",
+    "Pascanu, R., Mikolov, T., & Bengio, Y. (2013). On the difficulty of training recurrent neural networks. ICML.",
+    "Dickey, D. A., & Fuller, W. A. (1979). Distribution of the estimators for autoregressive time series with a "
+    "unit root. Journal of the American Statistical Association, 74(366), 427-431.",
+    "Diebold, F. X., & Mariano, R. S. (1995). Comparing predictive accuracy. Journal of Business & Economic "
+    "Statistics, 13(3), 253-263.",
+    "Clark, T. E., & West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. "
+    "Journal of Econometrics, 138(1), 291-311.",
+    "Holm, S. (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, "
+    "6(2), 65-70.",
     "Ren, X., Jiang, W., Ji, Q., & Zhai, P. (2024). Seeing is believing: Forecasting crude oil price trend from the "
     "perspective of images. Journal of Forecasting, 43(7), 2809-2821. https://doi.org/10.1002/for.3149",
     "Jiang, J., Kelly, B., & Xiu, D. (2023). (Re-)Imag(in)ing price trends. Journal of Finance, 78(6), 3193-3249.",
+    "Caldara, D., & Iacoviello, M. (2022). Measuring geopolitical risk. American Economic Review, 112(4), 1194-1225.",
     "Ren, S., He, K., Girshick, R., & Sun, J. (2015). Faster R-CNN: Towards real-time object detection with region "
     "proposal networks. NeurIPS.",
+    "He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. CVPR.",
+    "Lin, T.-Y., Dollar, P., Girshick, R., He, K., Hariharan, B., & Belongie, S. (2017). Feature pyramid networks "
+    "for object detection. CVPR.",
     "Beukema, P., et al. (2023). Satellite imagery and AI: A new era in ocean conservation, from research to deployment "
     "and impact (Ai2 Sentinel-2 vessel dataset). arXiv:2312.03207.",
-    "Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. ICLR.",
-    "Hagan, M. T., & Jafari, A. Neural Network Design: Deep Learning (draft, 2026). "
-    "https://github.com/NNDesignDeepLearning/NNDesignDeepLearning (terminology used throughout).",
-    "Waibel, A., Hanazawa, T., Hinton, G., Shikano, K., & Lang, K. J. (1989). Phoneme recognition using time-delay "
-    "neural networks. IEEE Transactions on Acoustics, Speech, and Signal Processing, 37(3), 328-339.",
-    "de Vries, B., & Principe, J. C. (1992). The gamma model: A new neural model for temporal processing. "
-    "Neural Networks, 5(4), 565-576.",
-    "Dickey, D. A., & Fuller, W. A. (1979). Distribution of the estimators for autoregressive time series with a "
-    "unit root. Journal of the American Statistical Association, 74(366), 427-431.",
-    "Caldara, D., & Iacoviello, M. (2022). Measuring geopolitical risk. American Economic Review, 112(4), 1194-1225.",
-    "Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. ICLR.",
-    "Pascanu, R., Mikolov, T., & Bengio, Y. (2013). On the difficulty of training recurrent neural networks. ICML.",
+    "Drusch, M., et al. (2012). Sentinel-2: ESA's optical high-resolution mission for GMES operational services. "
+    "Remote Sensing of Environment, 120, 25-36.",
     "IMF PortWatch (2026). Daily chokepoint transit calls and trade volume estimates. https://portwatch.imf.org",
-    "Data: FRED (Federal Reserve Bank of St. Louis); Yahoo Finance via yfinance; Copernicus Sentinel-2 L2A via the AWS "
-    "Registry of Open Data (Earth Search).",
+    "Data: FRED (Federal Reserve Bank of St. Louis); Yahoo Finance via yfinance; Google Trends; Copernicus Sentinel-2 "
+    "L2A via the AWS Registry of Open Data (Earth Search); Ai2 Sentinel-2 vessel dataset.",
+    "Full reference list: Final-Group-Project-Report/Final-Group-Report.md, section 7.",
     "App structure follows the course's Streamlit examples (Data-Visualization/streamlit, A. Jafari).",
 ]
 
 LIMITATIONS = [
     "One test year (2026), opened by the Hormuz shock: about 240 forecasts per horizon.",
-    "Daily oil growth is close to unpredictable: on seven rolling years the best network is only 0.6% better "
-    "than the random walk (no-change forecast).",
-    "2026 was looked at during earlier project work, so it is not a fully untouched test set.",
+    "Daily oil growth is close to unpredictable: on seven rolling years the best networks are only 0.6-0.8% "
+    "better than the random walk (no-change forecast), about the size of the noise between seeds.",
+    "2026 was looked at during earlier project work, and the GPR, Trends and interaction decisions used it, so it "
+    "is not a fully untouched test set.",
     "The satellite series starts in 2023, so only two years of real supply data are in the training set.",
+    "Week by week the satellite flow is uncorrelated with AIS: it captures the closure as a level drop, not the "
+    "weekly traffic.",
+    "The Hormuz detector labels are stage 1's pre-annotations, not hand-corrected, and the detector over-counts by "
+    "about 1.2 ships per chip.",
     "Sentinel-2 is optical and daytime only: cloudy dates leave gaps in the supply series.",
     "At 10 m resolution a tanker is told apart from other ships by its length only.",
 ]
 
 FUTURE_WORK = [
-    "Finish the rolling runs for gamma memory, NARX error feedback and the weight-decay grid, then run the "
-    "final 2026 check of the top five and their forecast combination once.",
+    "Hand-correct the 300 Hormuz labels and re-score the detector against real ground truth.",
     "Sentinel-1 radar to see through cloud and at night.",
     "More chokepoints and export terminals as extra supply inputs to the short-memory branch.",
-    "Attention between the branches, so the network can weight supply more during shocks.",
+    "Run the NARX error feedback and the weight-decay grid that are implemented but not yet run.",
     "Rolling re-training through 2026 as the strait reopens.",
 ]

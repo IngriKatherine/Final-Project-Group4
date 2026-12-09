@@ -56,9 +56,10 @@ def render(metrics: dict, histories: dict[str, pd.DataFrame | None], theme=None)
         st.markdown(
             "- **Stage 1:** start from the whole detector trained on COCO (everyday photos), replace the 91-class "
             "output layer by a 2-class one (background, ship), train on 15,000 Ai2 chips from oceans worldwide.\n"
-            "- **Stage 2:** start from stage 1's best epoch and fine-tune on our own hand-labelled chips of the "
-            "strait. Chips are split **by date** (whole images go to one split), so the test chips come from "
-            "days the network never saw.\n"
+            "- **Stage 2:** start from stage 1's best epoch and fine-tune on 300 chips of the strait. Their labels "
+            "are stage 1's boxes (pre-annotations), not hand-corrected, so the Hormuz scores measure agreement "
+            "with stage 1. Chips are split **by date** (whole images go to one split), so the test chips come "
+            "from days the network never saw.\n"
             "- **Augmentation** (training only; ships have no preferred heading and nadir images have no "
             "up/down): horizontal and vertical flips, 90° rotations (boxes moved with the image), contrast "
             "× U(0.8, 1.25), brightness + U(−0.05, 0.05), gamma U(0.8, 1.25), Gaussian noise σ = 0.01 on 30% "
@@ -236,4 +237,5 @@ def render(metrics: dict, histories: dict[str, pd.DataFrame | None], theme=None)
         st.markdown("Ships ≥ 150 m count as tanker-size (Aframax, Suezmax, VLCC; also large container and LNG "
                     "ships), 60-150 m medium, < 60 m small. The supply series (s06-s07) adds up the tanker-size "
                     "capacity in the transit lanes per image and converts it to million barrels per day with a "
-                    "factor fitted on 2023-2025 AIS data.")
+                    "factor fitted on 2023-2025 AIS data. The factor matches the average level only: week by week "
+                    "the satellite flow is uncorrelated with AIS (r = −0.13), though both show the 2026 closure.")
