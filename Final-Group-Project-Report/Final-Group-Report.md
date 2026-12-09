@@ -346,12 +346,29 @@ it grows with each year's price level and volatility: about 2.8 on 2025, 3.9 on 
 8.7 on 2026.
 
 **Why the best model is not a rolling candidate.** The best model was fixed on the 2025 validation year
-(PR #36). The top rolling candidates differ from it only in the fusion layer (an interaction layer instead of
+(PR #36). The two best rolling candidates differ from it only in the fusion layer (an interaction layer instead of
 concatenation), and none of them beats the random walk by more than the ±1% noise between runs, so they gave no
 reason to change it. As a check, we trained the top five rolling candidates once more on the usual split and
 scored them on 2026:
 
-{{FINAL_CHECK}}
+**Table 5b.** 2026 check of the top five rolling candidates.
+
+| Network (2026, usual split, 3 seeds) | Mean RMSE | vs random walk | RMSE at h = 20 |
+|---|---:|---:|---:|
+| **Best model** (DTDNN + satellite in levels) | **8.817** | **+0.9%** | **15.33** |
+| Rolling candidate `in_level_deep_tdnn` | 8.702 | −0.5% | 15.04 |
+| Rolling candidate `in_level_deep_tdnn__fgate1` | 8.721 | −0.2% | 15.09 |
+| Rolling candidate `growth_layer_tdnn__fgate1` | 8.744 | +0.0% | 15.15 |
+| Rolling candidate `growth_layer_tdnn` | 8.750 | +0.1% | 15.21 |
+| Rolling candidate `supply_level_layer_tdnn` | 8.961 | +2.5% | 15.77 |
+| Top-5 forecast combination | 8.716 | −0.3% | 15.09 |
+| Random walk | 8.742 | | 15.13 |
+
+On 2026 every rolling candidate lies between 0.5% better and 2.5% worse than the random walk, and their
+combination is 0.3% better; the best model is 0.9% worse. These differences are within the noise between
+training runs (the best model's seed standard deviation at 20 days alone is 0.70 USD/bbl), so the check gives
+no reason to replace the best model. Picking the candidate that happens to do best on 2026 would turn the test
+year into a second validation year. (`results/rolling_select/summary.md`)
 
 ### 5.5 The satellite input
 

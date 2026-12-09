@@ -128,7 +128,7 @@ SLIDES = [
                "Adam, gradient clipping, L2 regularization, early stopping. (6) The best model was chosen on the 2025 "
                "validation year; because one year misled us before, we checked its architecture on seven rolling "
                "years, and the DTDNN came out on top. Finish with what did not work: gamma memory and the "
-               "forget-gate bias made things worse, the ensemble added 0.1%, and NARX and the weight-decay grid were "
+               "forget-gate bias made things worse, the ensemble added 0.1%, the 2026 check of the top rolling candidates showed nothing beyond seed noise, and NARX and the weight-decay grid were "
                "not run because no network clearly beat the random walk."),
     dict(key="09_results", nav="Results 2026", icon=":material/query_stats:", section="Results",
          headline="How well does our best model forecast 2026?",

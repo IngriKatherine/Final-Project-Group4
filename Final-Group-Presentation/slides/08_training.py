@@ -229,8 +229,9 @@ with c2, st.container(border=True):
          "(2019-2025).",
          "Choosing on the single 2025 year had misled us before (GPR, Trends, interactions), hence the check. "
          + (f"Of {len(rk)} rolling candidates, 9 of the top 10 are DTDNNs. The top two tie at a mean RMSE of "
-            f"{top.score:.3f}, only 0.5-0.6% better than the random walk, so they gave no reason to change "
-            "the best model. "
+            f"{top.score:.3f}, only 0.5-0.6% better than the random walk. Scored on 2026, the top five lie "
+            "between −0.5% and +2.5% against the random walk and the best model at +0.9%, all within the noise "
+            "between seeds, so there was no reason to change the best model. "
             if top is not None else "")
          + "2026 is not a fully untouched test set: it was looked at in earlier work, and the GPR, Trends and "
            "interaction decisions used it.")
