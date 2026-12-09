@@ -1,40 +1,41 @@
 {
-  "best_val_ap": 0.9239428494097774,
+  "best_val_ap": 0.9061854570115874,
   "args": {
     "sources": [
       "hormuz"
     ],
     "backbone": "coco",
-    "init": "runs/ai2_coco/best.pt",
+    "init": "weights/ai2_coco/best.pt",
     "epochs": 15,
     "batch_size": 8,
     "optimizer": "sgd",
     "lr": 0.003,
     "max_train": null,
+    "pos_frac": null,
     "max_val": 2000,
     "seed": 0,
     "tag": "hormuz_ft"
   },
   "n_train": 200,
   "n_val": 40,
-  "best_epoch": 15,
+  "best_epoch": 6,
   "val": {
-    "ap": 0.9239428494097774,
-    "precision": 0.6607142857142857,
-    "recall": 0.9367088607594937,
-    "f1": 0.774869109947644,
-    "count_mae": 0.925,
-    "count_bias": 0.825,
+    "ap": 0.9061854570115874,
+    "precision": 0.6990291262135923,
+    "recall": 0.9113924050632911,
+    "f1": 0.7912087912087911,
+    "count_mae": 0.8,
+    "count_bias": 0.6,
     "n_images": 40,
     "n_gt": 79
   },
   "test": {
-    "ap": 0.8821134259746704,
-    "precision": 0.6387665198237885,
-    "recall": 0.9354838709677419,
-    "f1": 0.7591623036649214,
-    "count_mae": 1.4333333333333333,
-    "count_bias": 1.2,
+    "ap": 0.8306661549657809,
+    "precision": 0.3901098901098901,
+    "recall": 0.9161290322580645,
+    "f1": 0.5472061657032755,
+    "count_mae": 3.816666666666667,
+    "count_bias": 3.4833333333333334,
     "n_images": 60,
     "n_gt": 155
   }

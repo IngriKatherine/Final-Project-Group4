@@ -456,6 +456,28 @@ def note_values() -> dict:
     return v
 
 
+REPORT_MD = ROOT / "Final-Group-Project-Report" / "Final-Group-Report.md"
+
+
+@st.cache_data
+def report_references() -> tuple[list[str], str]:
+    """The numbered references of the final report (section 7) and the notes after them (data, code), as markdown."""
+    import re
+    if not REPORT_MD.exists():
+        return [], ""
+    text = REPORT_MD.read_text(encoding="utf-8")
+    m = re.search(r"^## 7\. References\s*$(.*?)(?=^## )", text, re.S | re.M)
+    if m is None:
+        return [], ""
+    refs, notes = [], []
+    for line in m.group(1).strip().splitlines():
+        if (r := re.match(r"^\d+\.\s+(.*)", line)):
+            refs.append(r.group(1).strip())
+        elif line.strip():
+            notes.append(line.strip())
+    return refs, " ".join(notes).replace("**Code we built on:**", "  \n**Code we built on:**")
+
+
 def fill(text: str) -> str:
     """Replace {name} placeholders with note_values(); a value whose result file is missing reads [missing result]."""
     import re

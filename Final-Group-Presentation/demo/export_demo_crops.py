@@ -6,7 +6,7 @@ Each sample is a square window of one scene (Data/satellite/scenes/S2_YYYYMMDD.t
 and described in inputs/ship_counter/samples.json, together with what the full pipeline (s05) found in the same
 window, so the demo can show that it reproduces the pipeline.
 
-Optional: --labels-dir points at YOLO chips with hand labels (Data/satellite/labels/hormuz/test); the first
+Optional: --labels-dir points at YOLO chips with labels (Data/satellite/labels/hormuz/test); the first
 --n-labelled chips are copied as extra samples with their ground truth, so the demo can score itself.
 
 Run from Final-Group-Presentation/ (needs rasterio, which the presentation itself does not need):
@@ -72,7 +72,9 @@ def export_window(scene: Path, s: dict) -> dict:
 
 
 def export_labelled(labels_dir: Path, n: int) -> list[dict]:
-    """Copy hand-labelled test chips (RGB only: the chips have no near-infrared band)."""
+    """Copy labelled test chips (RGB only: the chips have no near-infrared band).
+
+    The labels are stage 1's boxes (pre-annotations), not hand-checked."""
     imgs = sorted((labels_dir / "images").glob("*.png"))
     # chips with the most ships first: more to look at
     def n_ships(p):
@@ -84,7 +86,7 @@ def export_labelled(labels_dir: Path, n: int) -> list[dict]:
         sid = f"labelled_{k}"
         shutil.copy(p, OUT / f"{sid}_rgb.png")
         shutil.copy(labels_dir / "labels" / (p.stem + ".txt"), OUT / f"{sid}_labels.txt")
-        out.append(dict(id=sid, place=f"Hand-labelled test chip {k} ({p.stem})", date="", when="test set, never trained on",
+        out.append(dict(id=sid, place=f"Test chip {k}, automatic labels ({p.stem})", date="", when="test set, never trained on",
                         rgb=f"{sid}_rgb.png", nir=None, labels=f"{sid}_labels.txt", size=Image.open(p).size[0]))
     return out
 
@@ -93,7 +95,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenes-dir", default=str(ROOT / "Data" / "satellite" / "scenes"))
     ap.add_argument("--detections", default=str(ROOT / "Data" / "satellite" / "detections" / "detections.csv"))
-    ap.add_argument("--labels-dir", default=None, help="YOLO chips with hand labels, e.g. .../labels/hormuz/test")
+    ap.add_argument("--labels-dir", default=None, help="YOLO chips with labels (stage-1 pre-annotations), e.g. .../labels/hormuz/test")
     ap.add_argument("--n-labelled", type=int, default=3)
     args = ap.parse_args()
 

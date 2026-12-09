@@ -102,7 +102,7 @@ def read_sample(s: dict) -> tuple[np.ndarray, np.ndarray | None]:
 
 
 def read_labels(s: dict, w: int, h: int) -> np.ndarray | None:
-    """Hand labels of a labelled chip as (N, 4) xyxy pixel boxes, or None."""
+    """Labels of a labelled chip as (N, 4) xyxy pixel boxes, or None."""
     if not s.get("labels"):
         return None
     from hormuz.detector import read_yolo
@@ -210,7 +210,7 @@ def summarize(ships: pd.DataFrame) -> dict:
 
 
 def score_against_labels(ships: pd.DataFrame, gt: np.ndarray, max_dist: float | None = None) -> dict:
-    """Hits / false alarms / misses against hand labels, matched by centre distance (as in s04's evaluation)."""
+    """Hits / false alarms / misses against the labels, matched by centre distance (as in s04's evaluation)."""
     from hormuz.detector import match
 
     max_dist = max_dist or load_cfg()["detector"]["match_distance_px"]
@@ -225,7 +225,7 @@ def score_against_labels(ships: pd.DataFrame, gt: np.ndarray, max_dist: float | 
 # -----------------------------------------------------------------------------
 def draw(rgb: np.ndarray, ships: pd.DataFrame, gain: float = DISPLAY_GAIN, gt: np.ndarray | None = None,
          pad: int = 4) -> Image.Image:
-    """Brightened image with one box per ship, coloured by size class; hand labels (if any) as white circles."""
+    """Brightened image with one box per ship, coloured by size class; labels (if any) as white circles."""
     img = Image.fromarray(np.clip(rgb.astype(np.float32) * gain, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(img)
     lw = max(2, round(max(img.size) / 400))
