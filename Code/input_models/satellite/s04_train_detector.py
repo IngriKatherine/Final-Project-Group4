@@ -3,6 +3,7 @@
 Transfer learning in two stages (run both, compare in the report):
     1. Ai2 chips (37k hand-labelled ships worldwide), starting from a pretrained network
          python s04_train_detector.py --sources ai2 --backbone coco --tag ai2_coco
+       (used: --max-train 15000 --pos-frac 0.5 --epochs 6, i.e. half the sample has ships)
     2. Fine-tune that model on our hand-labelled Hormuz chips (in-domain)
          python s04_train_detector.py --sources hormuz --init runs/ai2_coco/best.pt \
                 --epochs 15 --lr 0.003 --tag hormuz_ft
@@ -45,6 +46,9 @@ def main():
     ap.add_argument("--optimizer", default=d["optimizer"], choices=["sgd", "adamw"])
     ap.add_argument("--lr", type=float, default=d["lr"])
     ap.add_argument("--max-train", type=int, default=None)
+    ap.add_argument("--pos-frac", type=float, default=None,
+                    help="with --max-train: share of the sample drawn from chips that contain ships "
+                         "(most Ai2 chips are empty sea; None = plain random sample)")
     ap.add_argument("--max-val", type=int, default=d.get("max_val_chips"),
                     help="validation chips scored each epoch (random fixed subset)")
     ap.add_argument("--seed", type=int, default=d["seed"])
@@ -83,7 +87,11 @@ def main():
     test_pairs = list_chips(labels_dir, args.sources, "test")
     rng = np.random.default_rng(args.seed)
     if args.max_train and len(train_pairs) > args.max_train:
-        train_pairs = [train_pairs[i] for i in rng.choice(len(train_pairs), args.max_train, replace=False)]
+        pick = rng.choice(len(train_pairs), args.max_train, replace=False)   # kept so the val subset below is unchanged
+        if args.pos_frac is None:
+            train_pairs = [train_pairs[i] for i in pick]
+        else:
+            train_pairs = enrich_positives(train_pairs, args.max_train, args.pos_frac, args.seed)
     if args.max_val and len(val_pairs) > args.max_val:
         val_pairs = [val_pairs[i] for i in rng.choice(len(val_pairs), args.max_val, replace=False)]
     log.info("chips: train=%d val=%d test=%d (sources %s) on %s", len(train_pairs), len(val_pairs),
@@ -159,6 +167,19 @@ def main():
     save_json(result, run_dir / "metrics.json")
     plot_history(pd.DataFrame(history), run_dir / "training_curves.png", args.tag)
     log.info("best val AP %.3f at epoch %d -> %s", best, result["best_epoch"], run_dir / "best.pt")
+
+
+def enrich_positives(pairs, n, pos_frac, seed):
+    """Sample n chips, pos_frac of them from chips with at least one ship (all of them if fewer)."""
+    rng = np.random.default_rng(seed + 1)
+    has = np.array([lab.exists() and lab.stat().st_size > 0 for _, lab in pairs])
+    pos, neg = np.flatnonzero(has), np.flatnonzero(~has)
+    n_pos = min(len(pos), round(n * pos_frac))
+    n_neg = min(len(neg), n - n_pos)
+    idx = np.concatenate([rng.choice(pos, n_pos, replace=False), rng.choice(neg, n_neg, replace=False)])
+    log.info("positive-enriched sample: %d chips with ships (of %d) + %d empty (of %d)",
+             n_pos, len(pos), n_neg, len(neg))
+    return [pairs[i] for i in np.sort(idx)]
 
 
 def plot_history(h: pd.DataFrame, file, tag):
