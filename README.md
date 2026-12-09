@@ -302,7 +302,25 @@ the fusion layer (an interaction layer instead of concatenation). None of them b
 than the ±1% noise between runs, so we kept the best model chosen on validation. The ranking used only
 2019–2025; 2026 played no part in it.
 
-<!-- FINAL_CHECK_README -->
+**2026 check of the rolling candidates** (`rolling_select.py --final`): the top five were trained once more
+on the usual split (satellite inputs on) and scored on 2026.
+
+| Network (2026, usual split, 3 seeds) | Mean RMSE | vs random walk | RMSE at h = 20 |
+|---|---:|---:|---:|
+| **Best model** (DTDNN + satellite in levels) | **8.817** | **+0.9%** | **15.33** |
+| Rolling candidate `in_level_deep_tdnn` | 8.702 | −0.5% | 15.04 |
+| Rolling candidate `in_level_deep_tdnn__fgate1` | 8.721 | −0.2% | 15.09 |
+| Rolling candidate `growth_layer_tdnn__fgate1` | 8.744 | +0.0% | 15.15 |
+| Rolling candidate `growth_layer_tdnn` | 8.750 | +0.1% | 15.21 |
+| Rolling candidate `supply_level_layer_tdnn` | 8.961 | +2.5% | 15.77 |
+| Top-5 forecast combination | 8.716 | −0.3% | 15.09 |
+| Random walk | 8.742 | | 15.13 |
+
+On 2026 every rolling candidate lies between 0.5% better and 2.5% worse than the random walk, and their
+combination is 0.3% better; the best model is 0.9% worse. These differences are within the noise between
+training runs (the best model's seed standard deviation at 20 days alone is 0.70 USD/bbl), so the check gives
+no reason to replace the best model. Picking the candidate that happens to do best on 2026 would turn the test
+year into a second validation year. (`results/rolling_select/summary.md`)
 
 ### Extensions that did not improve the model
 
@@ -316,9 +334,8 @@ These were developed on branch `Ingri_archive` and not merged into `main`. They 
 | **Forecast combination of the top 5** (equal weights and inverse-RMSE weights) | 3.890 vs 3.894 for the best single candidate: only −0.1%. The top 5 are really 2 distinct networks, because without satellite data in the rolling years `supply_level` is identical to `growth`. | not used |
 | **NARX error feedback** (`main_model/feedback.py`): the error of the forecast made h days earlier, e(t) = y(t) − ŷ(t \| t−h), fed back as an extra input, trained in two stages in the series-parallel configuration with blocked cross-fitting so the feedback never leaks the target | Implemented, **not run**. | `model.feedback.enabled: false` |
 | **Regularization grid:** AdamW (decoupled weight decay, Loshchilov & Hutter, 2019) with coefficients 1e-6 … 1e-2 and dropout 0.2 / 0.4 | Implemented, **not run**. | — |
-| **Final 2026 check** (`rolling_select.py --final`): train the top 5 on the usual split and score them and their combination on 2026 | **Not run.** | — |
 
-The last three were not run because no network clearly beat the random walk on the rolling years (the best is
+The last two were not run because no network clearly beat the random walk on the rolling years (the best is
 about 0.5% better, inside the ±1% run-to-run noise), so there was no reason to continue down this path.
 
 ### What we learned
@@ -401,10 +418,10 @@ python -u -m main_model.arch_experiments      # interaction features / layer, de
 python -u -m main_model.combo_experiments     # LSTM + DTDNN average
 python -u -m main_model.run_comparisons       # satellite / AIS / chart inputs x LSTM / TDNN, with significance tests
 python -u -m main_model.rolling_select --group arch               # rolling-window ranking
+python -u -m main_model.rolling_select --final                    # top 5 + combinations on 2026
 
 # implemented but not run (see "Extensions that did not improve the model")
 python -u -m main_model.rolling_select --group wd gamma feedback  # regularization, gamma, NARX
-python -u -m main_model.rolling_select --final                    # top 5 + combinations on 2026
 ```
 
 Every setting (lookbacks, layer sizes, optimizer, learning rate, performance index, gamma memory,
