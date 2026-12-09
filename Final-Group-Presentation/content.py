@@ -55,9 +55,9 @@ INPUTS = [
 # -----------------------------------------------------------------------------
 SLIDES = [
     dict(key="01_nowcasting", nav="1 · Nowcasting", icon=":material/schedule:", section="Why",
-         headline="Nowcasting: closing the data gap",
-         lede="Governments make decisions today using data about the past; non-traditional data and deep learning "
-              "let us see the present.",
+         headline="Deep learning to fill data gaps and improve forecasting",
+         lede="Official statistics come out months late. Deep learning models can read data that is published "
+              "every day and show what is happening now.",
          speaker="ingri", minutes=1.5,
          notes="Introduce the four of us. The problem: GDP, trade and production are published 1 to 3 months after "
                "the period they describe, and revised later. Central banks set interest rates and ministries plan "
@@ -75,8 +75,7 @@ SLIDES = [
                "quotas and each decision moves the price. The latest shock: the Strait of Hormuz closed in late "
                "February 2026; tanker flow through the strait fell from {ais_before} million barrels per day "
                "(2019-2025) to about {ais_2026} in 2026. The data gap: demand variables are daily with no delay, "
-               "supply data (OPEC monthly reports) arrive weeks to months late. Our bet: a daily measure of supply "
-               "fills the missing half of the picture."),
+               "supply data (OPEC monthly reports) arrive weeks to months late."),
     dict(key="03_approach", nav="3 · Our approach", icon=":material/route:", section="Approach",
          headline="Our approach",
          lede="We combine three kinds of information in one neural network to forecast WTI 1 day, 1 week and "
