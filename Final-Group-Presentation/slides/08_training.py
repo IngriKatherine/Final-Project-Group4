@@ -156,17 +156,18 @@ with c1, st.container(border=True):
                    "on 2026, held in every later comparison (main_model/README_comparisons.md)."
                    + (f" With the satellite inputs in levels, 20-day R² against the random walk on 2026: "
                       f"{sat_test['tdnn'].R2_oos_vs_RW.iloc[-1]:+.1%} (DTDNN) vs {sat_test['lstm'].R2_oos_vs_RW.iloc[-1]:+.1%} "
-                      f"(LSTM). The test year is reported, never used to choose." if have_sat else ""))
+                      f"(LSTM). The DTDNN was chosen on validation; 2026 is reported, not used for this choice."
+                      if have_sat else ""))
 
 # ---------------------------------------------------------------- 4. pruning branches / inputs ---
 with c2, st.container(border=True):
     card("4 · Keep only what improves the performance index",
          "The chart CNN branch is off; deeper networks and interaction features are not used; the Geopolitical "
-         "Risk index and Google Trends are still under review.",
+         "Risk index and Google Trends are off.",
          "Each was tested as an ablation with the rest of the network fixed. The chart branch added "
          f"{L.chart_extra_weights():,} weights "
          "and no skill; deeper networks with interactions doubled the weights without helping on 2026; GPR and "
-         "Trends lowered the validation RMSE but not the test RMSE.", status="mixed")
+         "Trends lowered the validation RMSE but not the test RMSE.")
     with st.expander("Details"):
         tabs = st.tabs(["Chart branch", "GPR", "Google Trends"])
         with tabs[0]:
@@ -222,12 +223,17 @@ optimizer.step()                        # Adam update of the weights and biases"
 # ---------------------------------------------------------------- 6. model selection ---
 with c2, st.container(border=True):
     top = rk.iloc[0] if rk is not None else None
-    card("6 · Model selection on rolling windows",
-         "Candidates are ranked on seven walk-forward years (2019-2025); 2026 is only used once, at the end.",
-         "Choosing on the single 2025 validation year kept picking changes that hurt 2026. The test set must "
-         "never be used to choose between networks, so the choice needs more than one year. "
-         + (f"Best of {len(rk)} candidates: {top.model} ({top.vs_rw_pct:+.1f}% RMSE vs random walk)."
-            if top is not None else ""))
+    card("6 · Best model chosen on validation, architecture checked on rolling windows",
+         "The best model (DTDNN + satellite supply in levels) was chosen on the 2025 validation year, the only "
+         "year with satellite data to choose on. Its architecture was then checked on seven walk-forward years "
+         "(2019-2025).",
+         "Choosing on the single 2025 year had misled us before (GPR, Trends, interactions), hence the check. "
+         + (f"Of {len(rk)} rolling candidates, 9 of the top 10 are DTDNNs. The top two tie at a mean RMSE of "
+            f"{top.score:.3f}, only 0.5-0.6% better than the random walk, so they gave no reason to change "
+            "the best model. "
+            if top is not None else "")
+         + "2026 is not a fully untouched test set: it was looked at in earlier work, and the GPR, Trends and "
+           "interaction decisions used it.")
     with st.expander("Details"):
         years = list(range(2019, 2026))
         fig = go.Figure()
@@ -255,23 +261,24 @@ with c2, st.container(border=True):
 
 # ---------------------------------------------------------------- 7. in progress ---
 with st.container(border=True):
-    st.markdown("**7 · In progress: learning the memory length, feeding back the errors, tuning regularization**")
+    st.markdown("**7 · Tested, did not improve the model** (branch Ingri_archive, not merged)")
     a, b, c = st.columns(3, gap="medium")
     a.markdown("**Gamma memory.** A tapped gamma memory line replaces fixed delays by gamma elements, so "
-               "training adjusts how far back the network looks (μ).")
-    b.markdown("**NARX feedback.** Past forecast errors as extra inputs, trained in the series-parallel "
-               "configuration (feedback loop opened, realized values in place of the outputs).")
-    c.markdown("**Weight decay.** A grid of regularization coefficients with AdamW (decoupled weight decay) "
-               "and dropout 0.2 / 0.4.")
+               "training adjusts how far back the network looks (μ). Worse in 15 of 18 networks "
+               "(median +3.1% RMSE): switched off.")
+    b.markdown("**Forget-gate bias and ensembles.** A forget-gate bias of 1 made LSTMs 1.5% worse; the top-5 "
+               "forecast combination gained only 0.1% over the best single network.")
+    c.markdown("**NARX feedback, weight-decay grid.** Implemented (series-parallel NARX; AdamW with dropout "
+               "0.2 / 0.4) but not run: no network clearly beat the random walk, so there was no reason to go on.")
     with st.expander("Details"):
         st.latex(r"\text{gamma element:}\quad a_k(t) = (1-\mu)\,a_k(t-1) + \mu\,a_{k-1}(t-1),"
                  r"\qquad \text{mean depth of tap } k = k/\mu \text{ days}")
         st.markdown(
             "- μ = 1 gives back the ordinary tapped delay line; smaller μ means a longer memory with the same "
             "number of weights. Our gamma branch reads 1,000 days with 8 taps per input, next to the long memory.\n"
-            "- First rolling run: the gamma branch was worse in 13 of 18 networks, and μ barely moved from its "
-            "initial value because early stopping ends training after a few epochs. μ now learns at 30 × the "
-            "learning rate, without weight decay; rerun pending.\n"
+            "- At the normal learning rate μ barely moved from its initial value, because early stopping ends "
+            "training after 2-8 epochs. Even with μ learning at 30 × the learning rate, without weight decay, the "
+            "gamma branch was worse in 15 of 18 networks.\n"
             "- NARX: stage 1 makes out-of-sample forecasts on the training years by blocked cross-fitting; stage 2 "
             "reads the error of the forecast made h days earlier, e(t) = y(t) − ŷ(t | t−h), which is known at t, "
             "so nothing looks ahead.\n"

@@ -15,8 +15,8 @@ items = []
 if "ai2_coco" in m:
     items.append((f"{m['ai2_coco']['val']['ap']:.2f}", "average precision, Ai2 vessels (validation)"))
 if ft.get("test"):
-    items += [(f"{ft['test']['ap']:.2f}", "average precision, Hormuz chips (test)"),
-              (f"{ft['test']['recall']:.0%}", "of ships found (recall, Hormuz test)")]
+    items += [(f"{ft['test']['ap']:.2f}", "average precision, Hormuz test chips (vs stage-1 pre-annotations)"),
+              (f"{ft['test']['recall']:.0%}", "recall, Hormuz test chips (vs stage-1 pre-annotations)")]
 sat = L.sat_series()
 if sat is not None:
     items.append((f"{sat['transit_n_large'].notna().sum()}", "clear satellite dates since 2023"))
@@ -43,6 +43,13 @@ with tab_series:
         st.caption("Weekly oil flow through the strait. Ship size from the detector is turned into deadweight "
                    "tonnes and barrels; a scale factor fitted on 2023-2025 PortWatch data converts the snapshot "
                    "into a daily flow. These daily values are the short-memory branch's supply inputs.")
+        cal = L.sat_calibration()
+        if cal:
+            theme.callout(
+                f"<strong>What the satellite does and does not measure.</strong> The scale factor only matches the "
+                f"average level to AIS (k = {cal['k']:.2f} per day). Week by week the two series are uncorrelated "
+                f"(r = {cal['pearson']:.2f} over {cal['n']} weeks of 2023-2025, {cal.get('r_2026', float('nan')):.2f} in "
+                "2026). What both see is the closure: a clear drop in level after 28 February.")
 
 with tab_det:
     c1, c2 = st.columns([1.2, 1], gap="large")
@@ -61,13 +68,16 @@ with tab_det:
     with c2:
         if f := L.sat_figure("labels_preview_hormuz.png"):
             st.image(str(f), caption="Hormuz chips used to fine-tune the detector")
+        st.caption("Labels: the Ai2 chips are hand-labelled. The Hormuz chips carry the stage-1 detector's boxes as "
+                   "pre-annotations, which were not hand-corrected, so the Hormuz scores measure agreement with "
+                   "stage 1, not accuracy against ground truth.")
 
 with tab_pipe:
     st.graphviz_chart(f"""
     digraph {{ rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="{theme.RULE}",
       fontname="Helvetica", fontsize=11]; edge [color="{theme.MUTED}", arrowsize=0.6];
       a [label="s01-s02\\nSentinel-2 scenes\\n(Earth Search, 10 m)"]; b [label="s03-s04\\nFaster R-CNN\\nAi2 -> Hormuz"];
-      c [label="s05\\nships per scene,\\nlength -> tonnes"]; d [label="s06-s07\\nsupply series,\\ncalibrated with AIS"];
+      c [label="s05\\nships per scene,\\nlength -> tonnes"]; d [label="s06-s07\\nsupply series,\\nscaled to AIS level"];
       e [label="Short-memory\\nLSTM", color="{theme.AQUA}"]; a -> b -> c -> d -> e; }}""", width="stretch")
     st.caption("Code: Code/input_models/satellite/. Data: Data/satellite/.")
 

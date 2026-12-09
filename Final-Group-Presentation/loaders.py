@@ -346,6 +346,29 @@ def test_metrics() -> pd.DataFrame | None:
 
 
 @st.cache_data
+def test_metrics_seeds() -> pd.DataFrame | None:
+    """The final network on 2026 averaged over 3 seeds (the headline numbers of the README and the report):
+    the '+ satellite' test rows of the comparison run that matches config.yaml, with the random walk's RMSE."""
+    c = _csv(RESULTS / comparison_folder() / "metrics.csv")
+    if c is None:
+        return None
+    t = c[c.split == "test"]
+    net = t[t.model == "+ satellite"].set_index("horizon")
+    rw = t[t.model == "Random walk"].set_index("horizon")
+    if net.empty or rw.empty:
+        return None
+    return pd.DataFrame({"horizon": net.index, "n": net.n, "rmse_usd": net.rmse_usd, "rmse_rw": rw.rmse_usd,
+                         "mae_usd": net.mae_usd, "dir_acc": net.dir_acc,
+                         "seed_sd": net.seed_rmse_std}).reset_index(drop=True)
+
+
+@st.cache_data
+def sat_calibration() -> dict | None:
+    """s07's satellite -> AIS calibration: scale k, weekly R2 and correlation (2023-2025) and r in 2026."""
+    return _json(SAT_DATA / "series" / "calibration.json")
+
+
+@st.cache_data
 def test_predictions(h: int) -> pd.DataFrame | None:
     return _csv(RESULTS / f"test_predictions_h{h}.csv", parse_dates=["origin_date", "target_date"])
 
@@ -378,9 +401,11 @@ def comparison_folder() -> str:
 def note_values() -> dict:
     """Values for the {placeholders} in content.py, computed from the result files. Missing ones stay as text."""
     v = {"chart_extra": f"{chart_extra_weights():,}"}
-    m = test_metrics()
+    m = test_metrics_seeds()                                  # 3-seed average, as in the README and the report
+    if m is None:
+        m = test_metrics()
     if m is not None:
-        rw = random_walk_rmse(list(m.horizon))
+        rw = list(m.rmse_rw) if "rmse_rw" in m else random_walk_rmse(list(m.horizon))
         if rw is not None:
             for h, a, b in zip(m.horizon, m.rmse_usd, rw):
                 v[f"vs_h{h}"] = f"{a / b - 1:+.1%}"

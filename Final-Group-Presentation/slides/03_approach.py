@@ -25,7 +25,7 @@ else:
 off = f'style="rounded,dashed", fontcolor="{theme.MUTED}"'
 chart_style, chart_note = ("", "") if chart_on else (off, NL + "(off: no gain)")
 gamma_on = ga.get("enabled", False)
-gamma_style, gamma_note = ("", "") if gamma_on else (off, NL + "(experiment)")
+gamma_style, gamma_note = ("", "") if gamma_on else (off, NL + "(tested, off)")
 st.graphviz_chart(f"""
 digraph {{
   rankdir=LR; nodesep=0.3; ranksep=0.45;
@@ -61,6 +61,6 @@ for col, b in zip(cols, content.BRANCHES):
 
 theme.callout("The branches are trained <strong>together</strong>: one performance index, one backward pass, one "
               "gradient-descent step per minibatch. The network learns how much weight each kind of information "
-              "deserves. Dashed boxes are switched off (chart) or still being tested (gamma memory).")
+              "deserves. Dashed boxes were built, tested and switched off (chart, gamma memory).")
 
 theme.footer(KEY)

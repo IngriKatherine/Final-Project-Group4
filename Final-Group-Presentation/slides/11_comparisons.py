@@ -55,7 +55,7 @@ with tab_main:
                    ("LSTM, supply as levels", "input_ablation_supplylevel"),
                    ("LSTM, supply as growth", "input_ablation")]),
          "Train to 2024, validate 2025, test 2026. Base = market inputs + WTI only; + satellite = AIS and the image "
-         "series; + AIS only = ship tracking alone; + chart = the CNN branch. The final model is the DTDNN with the "
+         "series; + AIS only = ship tracking alone; + chart = the CNN branch. The best model is the DTDNN with the "
          "satellite inputs as levels, chosen on validation.",
          "python -u -m main_model.input_ablation --long-memory tdnn --supply level --variants base sat ais")
 
@@ -82,8 +82,9 @@ st.markdown(
     "to the random walk there on 2026 in every setup.\n"
     "- **Satellite inputs work better as levels.** As a growth, the 2026 closure is one capped day; as a level, "
     "it stays visible for months.\n"
-    "- **AIS alone breaks down in the closure.** In 2026 it falls far below anything in training; the image "
-    "series keep the network stable, likely because they still see tankers that switched AIS off.\n"
+    "- **AIS alone breaks down in the closure.** In 2026 it falls far below anything in training. Adding the image "
+    "series keeps the network more stable, but they add little beyond AIS on validation, and week by week the "
+    "satellite flow is uncorrelated with AIS (slide 6), so this is not evidence that it sees dark tankers.\n"
     "- **More capacity does not help.** Deeper networks with interactions doubled the weights without a gain.\n"
     "- **The chart never helps** (slide 7).\n"
     "- **No difference against the random walk is statistically significant after correcting for the number of "
