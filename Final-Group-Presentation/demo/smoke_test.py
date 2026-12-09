@@ -42,6 +42,7 @@ for place in at.radio(key="sc_place").options[:-1]:
     check(at, f"ship counter: {place[:28]}")
     stored = [c.value for c in at.caption if c.value.startswith("Stored run")]
     print(f"{'':40s} stored result: {'yes' if stored else 'NO (run demo/precompute.py)'}")
+at.radio(key="sc_place").set_value(at.radio(key="sc_place").options[0]).run()   # labelled chips have no second date
 at.toggle(key="sc_compare").set_value(True).run()
 check(at, "compare both dates")
 at.slider(key="sc_thr").set_value(0.8).run()
