@@ -9,7 +9,7 @@ import streamlit as st
 import loaders as L
 import theme
 
-KEY = "11_comparisons"
+KEY = "A2_comparisons"
 theme.header(KEY)
 
 COLS = [f"{s} {h}d" for s in ("val", "test") for h in (1, 5, 20)]

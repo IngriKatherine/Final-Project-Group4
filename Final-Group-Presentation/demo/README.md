@@ -1,4 +1,4 @@
-# Live demo (slide "Live demo", `slides/11_demo.py`)
+# Live demos (`demo/ui.py`: ship counter on `slides/04_ships.py`, time machine on `slides/07_results.py`)
 
 Two models **we trained**, run live in the presentation on inputs chosen in the room:
 

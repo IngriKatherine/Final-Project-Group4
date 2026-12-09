@@ -12,7 +12,7 @@ from plotly.subplots import make_subplots
 import loaders as L
 import theme
 
-KEY = "08_training"
+KEY = "A1_training"
 theme.header(KEY)
 
 cfg = L.config()

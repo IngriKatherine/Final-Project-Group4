@@ -111,7 +111,8 @@ def render(metrics: dict, histories: dict[str, pd.DataFrame | None], theme=None)
                  r"\mathbf{d}=\mathbf{W}_d\mathbf{a}+\mathbf{b}_d,\quad "
                  r"\hat x=x_r+\tfrac{d_x}{10}w_r,\;\hat w=w_r\,e^{d_w/5}\;\dots")
         st.markdown("**(h) Detections.** Boxes with $\\hat s<0.05$ are dropped, NMS at IoU 0.5, at most 300 per "
-                    "chip. In the pipeline (and this demo) a ship is kept when $\\hat s\\ge0.5$ (the slider), and "
+                    "chip. A ship is kept when $\\hat s$ is at least the threshold: 0.5 in the pipeline run, 0.8 by "
+                    "default in this demo (best F1 on the validation chips; the slider changes it), and "
                     "boxes from overlapping 512-px tiles (stride 448) are merged by NMS at IoU 0.3.")
 
     # ------------------------------------------------------- 3. performance index ---

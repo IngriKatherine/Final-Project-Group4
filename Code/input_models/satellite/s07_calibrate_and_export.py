@@ -215,6 +215,8 @@ def main():
     levels_file = resolve(cfg["export"]["levels_csv"])
     if levels_file.exists():
         lv = pd.read_csv(levels_file, index_col=0, parse_dates=True)
+        # levels.csv can already carry an earlier run's HZ_* columns: keep the fresh ones
+        lv = lv.drop(columns=[c for c in lv.columns if c.startswith("HZ_")])
         feats = feats.join(lv, how="left")
         log.info("joined prices from %s (it ends %s)", levels_file.name, lv.index.max().date())
         if lv.index.max() < feats.index.max() - pd.Timedelta(days=30):

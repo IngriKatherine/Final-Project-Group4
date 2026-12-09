@@ -4,7 +4,7 @@
 
 You are working in `/home/ubuntu/Final-Project-Group4` (Group 4, deep learning final project) on the AWS g5.xlarge
 (1 × A10G GPU, 4 vCPUs, 16 GB RAM). The presentation is a Streamlit app in `Final-Group-Presentation/`. A new slide,
-"Live demo" (`slides/11_demo.py`), runs two models the group trained:
+"Live demo" (`demo/ui.py`), runs two models the group trained:
 
 * the **ship detector** (Faster R-CNN, `Code/input_models/satellite/weights/hormuz_ft/best.pt`) on Sentinel-2 crops,
 * the **forecasting network** (`Code/results/main_model.pt`) on any day of 2026.
@@ -29,7 +29,7 @@ slide shows, add hand-labelled test chips, and report back.
   installs outside the Python environment of step 2.
 * Do **not** retrain anything unless step 3 says so. Do **not** change anything under `Code/` (the pipeline and
   the main model) or the other slides. Only `Final-Group-Presentation/demo/` and, if a bug forces it,
-  `slides/11_demo.py`.
+  `demo/ui.py`.
 * Do not delete or move any existing file (the deployment mapping would then miss or overwrite it on the laptop).
 * Ask before any step that would take more than 15 minutes of GPU time.
 * Keep a log of what you ran and what it printed; the report at the end is built from it.
@@ -40,7 +40,7 @@ slide shows, add hand-labelled test chips, and report back.
 
 ```bash
 cd /home/ubuntu/Final-Project-Group4
-ls Final-Group-Presentation/demo Final-Group-Presentation/demo/inputs/ship_counter Final-Group-Presentation/slides/11_demo.py
+ls Final-Group-Presentation/demo Final-Group-Presentation/demo/inputs/ship_counter Final-Group-Presentation/demo/ui.py
 ```
 
 `demo/` must contain `ship_counter.py`, `time_machine.py`, `detector_math.py`, `precompute.py`,
@@ -158,7 +158,7 @@ python demo/smoke_test.py --live
 ```
 
 Must end with `SMOKE TEST PASSED` and show "stored result: yes" for every sample. Fix only real bugs in `demo/` or
-`slides/11_demo.py`, keep the fix minimal, and rerun.
+`demo/ui.py`, keep the fix minimal, and rerun.
 
 ### 9. Nothing to commit
 
@@ -166,7 +166,7 @@ Do not commit or push. Make the file list for the report:
 
 ```bash
 cd /home/ubuntu/Final-Project-Group4
-find Final-Group-Presentation/demo Final-Group-Presentation/slides/11_demo.py -type f -newer Final-Group-Presentation/demo/AWS_PLAN.md \
+find Final-Group-Presentation/demo Final-Group-Presentation/demo/ui.py -type f -newer Final-Group-Presentation/demo/AWS_PLAN.md \
      -not -path "*__pycache__*" | sort
 ```
 

@@ -4,7 +4,7 @@ Final presentation of Group 4's project as an interactive Streamlit website.
     cd Final-Group-Presentation
     streamlit run app.py
 
-A 10-slide, 12-minute talk on the main model (dual-memory LSTM + chart embedding), built from the
+An 8-slide talk (plus backup slides) following "Final Presentation Outline — Group 4.md", built from the
 files the project's scripts write in ../Data and ../Code (results/, input_models/satellite/).
 Nothing is typed in by hand, so re-running a script updates the slides: press "Reload data".
 

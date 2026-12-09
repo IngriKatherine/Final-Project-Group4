@@ -1,4 +1,5 @@
-"""Our approach: one network, three branches, one fusion layer, three forecasts."""
+"""Slide 3, Our approach: three kinds of information, one dual-memory network, three forecasts. The roadmap:
+each of the next three slides opens one of the input boxes."""
 import html
 
 import streamlit as st
@@ -12,55 +13,58 @@ theme.header(KEY)
 
 cfg = L.config()
 lm, sm = cfg["model"]["long_memory"], cfg["model"]["short_memory"]
-ga, chart_on = cfg["model"].get("gamma", {}), cfg["model"]["chart"].get("enabled", True)
+chart_on = cfg["model"]["chart"].get("enabled", True)
 td = lm.get("tdnn", {})
 NL = r"\n"                                         # line break inside a graphviz label (backslash + n)
-supply_form = "levels" if cfg["data"].get("inputs", {}).get("supply", "growth") == "level" else "growth"
+sup, chart, dem = content.INPUTS
 if lm.get("type", "lstm") == "tdnn":
-    reach = 1 + (td.get("kernel_size", 3) - 1) * sum(td.get("dilations", [1]))
-    long_label = NL.join(["Long memory: DTDNN", f"{len(td.get('dilations', []))} layers of tapped delay lines",
-                          f"reach {reach} days"])
+    long_label = NL.join(["Long memory", f"TDNN, {len(td.get('dilations', []))} layers", f"{lm['lookback']} days"])
 else:
-    long_label = NL.join(["Long memory: LSTM", f"{lm['num_layers']} layers x {lm['hidden_size']}"])
-off = f'style="rounded,dashed", fontcolor="{theme.MUTED}"'
-chart_style, chart_note = ("", "") if chart_on else (off, NL + "(off: no gain)")
-gamma_on = ga.get("enabled", False)
-gamma_style, gamma_note = ("", "") if gamma_on else (off, NL + "(tested, off)")
+    long_label = NL.join(["Long memory", f"LSTM, {lm['num_layers']} layers", f"{lm['lookback']} days"])
+dash = "" if chart_on else ', style="rounded,filled,dashed"'
+
+
+def inp(item: dict) -> str:
+    return (f'label="{item["n"]}. {item["name"]}", fillcolor="{item["color"]}", fontcolor="#FFFFFF", '
+            f'color="{item["color"]}", fontsize=13, penwidth=2')
+
+
 st.graphviz_chart(f"""
 digraph {{
-  rankdir=LR; nodesep=0.3; ranksep=0.45;
+  rankdir=LR; nodesep=0.35; ranksep=0.55;
   node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="{theme.RULE}", fontname="Helvetica",
-        fontsize=11, fontcolor="{theme.INK}", margin="0.16,0.08"];
+        fontsize=11, fontcolor="{theme.INK}", margin="0.18,0.1"];
   edge [color="{theme.MUTED}", arrowsize=0.6];
-  mk [label="Daily growth of WTI + 12 drivers{NL}{lm['lookback']} days (FRED, Yahoo)"];
-  sp [label="WTI growth + Hormuz supply ({supply_form}){NL}{sm['lookback']} days (Sentinel-2, AIS)"];
-  ch [label="Latest 20-day{NL}WTI chart image", {chart_style}];
-  l1 [label="{long_label}", color="{theme.BLUE}"];
-  l2 [label="Short memory: LSTM{NL}{sm['num_layers']} layer x {sm['hidden_size']}", color="{theme.AQUA}"];
-  cn [label="CNN encoder{NL}{cfg['model']['chart']['embedding_dim']} neurons{chart_note}", color="{theme.YELLOW}", {chart_style}];
-  gm [label="Gamma memory{NL}{ga.get('lookback', 1000)} days{gamma_note}", color="{theme.PURPLE}", {gamma_style}];
-  fu [label="Fusion MLP{NL}{cfg['model']['fusion']['hidden_size']} neurons", color="{theme.CRUDE}"];
-  out [label="Growth forecasts 1, 5, 20 days{NL}-> WTI price P(t) exp(g)", fillcolor="{theme.CRUDE_SOFT}"];
-  mk -> l1 -> fu; sp -> l2 -> fu; fu -> out;
-  ch -> cn -> fu [style={'solid' if chart_on else 'dashed'}];
-  mk -> gm -> fu [style={'solid' if gamma_on else 'dashed'}];
+  s1 [{inp(sup)}];
+  s2 [{inp(chart)}{dash}];
+  s3 [{inp(dem)}];
+  sh [label="Short memory{NL}LSTM, {sm['lookback']} days", color="{sup['color']}"];
+  cn [label="Chart encoder{NL}CNN{'' if chart_on else NL + '(tested, off)'}", color="{chart['color']}"{dash}];
+  lo [label="{long_label}", color="{dem['color']}"];
+  fu [label="Fusion layer{NL}MLP", color="{theme.CRUDE}"];
+  out [label="WTI forecasts{NL}1 day, 1 week, 1 month", fillcolor="{theme.CRUDE_SOFT}"];
+  s1 -> sh -> fu; s3 -> lo -> fu; fu -> out;
+  s2 -> cn -> fu [style={'solid' if chart_on else 'dashed'}];
 }}""", width="stretch")
 
-cols = st.columns(len(content.BRANCHES), gap="medium")
-for col, b in zip(cols, content.BRANCHES):
+cols = st.columns(len(content.INPUTS), gap="medium")
+for col, item in zip(cols, content.INPUTS):
     with col:
         st.html(f"""
-        <div class="family" style="--fam:{b['color']}">
-          <div class="name">{html.escape(b['name'])}</div>
-          <div class="models">{html.escape(b['net'])}, {html.escape(b['window'])}</div>
+        <div class="family" style="--fam:{item['color']}">
+          <div class="name">{item['n']}. {html.escape(item['name'])}</div>
           <dl>
-            <dt>Reads</dt><dd>{html.escape(b['inputs'])}</dd>
-            <dt>Captures</dt><dd>{html.escape(L.fill(b['role']))}</dd>
+            <dt>What</dt><dd>{html.escape(item['what'])}</dd>
+            <dt>Feeds</dt><dd>{html.escape(item['feeds'])}</dd>
           </dl>
         </div>""")
+        if item["slide"] in theme.PAGES:
+            nxt = next(s for s in content.SLIDES if s["key"] == item["slide"])
+            st.page_link(theme.PAGES[item["slide"]], label=f"Opens on slide {nxt['nav']}",
+                         icon=":material/arrow_forward:")
 
-theme.callout("The branches are trained <strong>together</strong>: one performance index, one backward pass, one "
-              "gradient-descent step per minibatch. The network learns how much weight each kind of information "
-              "deserves. Dashed boxes were built, tested and switched off (chart, gamma memory).")
+theme.callout("All three feed <strong>one dual-memory network</strong>, trained with the methods from class: "
+              "forward pass, backpropagation, gradient descent. Each of the next three slides opens one of these "
+              "boxes.")
 
 theme.footer(KEY)
