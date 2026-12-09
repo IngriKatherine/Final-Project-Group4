@@ -168,6 +168,12 @@ def ship_counter():
                                  hide_index=True, width="stretch", height=260)
 
     st.divider()
+    st.html("""<style>
+.st-key-sc_math { background: #F4E6D3; border: 2px solid #A85D0C; border-radius: 10px; padding: 0.9rem 0.8rem; }
+.st-key-sc_math label { gap: 0.6rem; align-items: center; }
+.st-key-sc_math label p { font-size: 1.25rem !important; font-weight: 700; max-width: none !important; }
+.st-key-sc_math label > span + div { transform: scale(1.6); transform-origin: left center; margin-right: 1.2rem; }
+</style>""")
     if st.toggle("Show how this model was trained: data, feedforward, performance index, backpropagation",
                  key="sc_math"):
         detector_math.render(L.detector_metrics(), {r: L.detector_history(r) for r in ("ai2_coco", "hormuz_ft")})
