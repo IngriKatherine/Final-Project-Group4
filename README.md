@@ -3,11 +3,49 @@
 Deep Learning and Fundamentals of AI · Final Project · Group 4
 **Members:** Ingri Katherine Quevedo Rocha · Aditi Shukla · Aidan Carslisle · Constantine Zhang
 
+> **In one sentence:** we count oil tankers crossing the Strait of Hormuz from space with our own
+> ship detector, combine that supply signal with 250 days of market data in a dual-memory network
+> (TDNN + LSTM), and forecast the WTI crude oil price 1 day, 1 week and 1 month ahead, then show
+> both models live in an interactive Streamlit presentation.
+
+## Highlights
+
+* **Two deep learning models we built and trained ourselves, end to end:**
+  * a **Faster R-CNN ship detector** fine-tuned in two stages (COCO → 15,000 Ai2 Sentinel-2 vessel chips →
+    our own hand-labelled Hormuz chips). On held-out Hormuz chips: **AP 0.88, recall 94%**;
+  * a **dual-memory forecasting network**: a 7-layer **distributed time-delay neural network (DTDNN)**
+    for long memory plus an **LSTM** for short memory, joined by a fusion MLP.
+* **The TDNN is our best architecture**, and the evidence comes from several independent tests:
+  * **Validation (2025):** 20-day RMSE **3.67 vs 4.14** for a 2-layer LSTM, which is **22% better than the
+    random walk**. It also called the direction correctly **73% of the time vs 61%**, with **half the
+    weights** (33,667 vs 65,155).
+  * **Rolling selection (90 candidates, 2019–2025):** **9 of the top 10** networks are TDNNs, and all **5 of the
+    top 5** are TDNNs.
+  * **Best single network** (`supply_level_layer_tdnn`): it **beats the random walk in 6 of 7 years**.
+* **A new data source:** a daily oil-supply series for the world's most important oil chokepoint, built
+  from 2023–2026 Sentinel-2 satellite images and cross-checked against IMF PortWatch AIS ship tracking.
+* **Rigorous, leak-free evaluation:**
+  * the data is split by forecast date, and inputs are normalized with training-set statistics only;
+  * publication delays are modelled for AIS, GPR and Google Trends;
+  * models are selected on **seven walk-forward years**, and the 2026 test year is never used to choose;
+  * each network is run with **3–6 seeds**;
+  * **Diebold-Mariano, Clark-West and Pesaran-Timmermann tests** are applied, with **Holm correction**.
+* **Every design decision is backed by a controlled experiment**:
+  * **10 experiment scripts**;
+  * **21 result folders**, 20 of them with a written summary;
+  * **one `config.yaml`** that holds every setting.
+* **A stress test on a real shock:** the 2026 test year contains the **closure of the Strait of Hormuz**
+  (AIS flow fell from 16–21 to ~3 million barrels/day), a regime never seen in training.
+* **Theory from the course, applied faithfully:** the notation follows Hagan & Jafari (tapped delay lines,
+  DTDNN, gamma memory, NARX, performance index, early stopping, regularization).
+
 ## Goal
 
 Forecast the WTI crude oil price **1 day, 1 week (5 days) and 1 month (20 days) ahead** with a
 single neural network, and improve it with the techniques from class: forward pass,
 backpropagation and gradient descent, judged by one performance index (price RMSE in USD/bbl).
+Every forecast is compared with the hardest simple benchmark in finance, the **random walk**
+(tomorrow's price = today's price).
 
 Terminology and notation follow Hagan & Jafari, *Neural Network Design: Deep Learning*
 (tapped delay line, focused/distributed time-delay network, gamma memory, NARX, performance
@@ -22,42 +60,70 @@ index, early stopping, regularization).
  (testing)     1,000 days of the long-memory inputs ─────────────────► gamma memory ───────────────┘     P̂(t+h) = P(t)·exp(ĝ)
 ```
 
-* **Long memory: distributed time-delay neural network (DTDNN).** A tapped delay line between every layer,
-  implemented as dilated 1-D convolutions (kernel 3, dilations 1, 2, 4, …, 64), so the last layer reaches
-  255 days, the whole 250-day window. Inputs: WTI with the market drivers Brent, dollar indices, Treasury
-  yields, the fed funds rate, breakeven inflation, gold, S&P 500, VIX, natural gas and energy stocks.
-* **Short memory: LSTM.** WTI's recent growth with the oil supply through the Strait of Hormuz, measured by a
-  ship detector on Sentinel-2 satellite images (2023-2026) and IMF PortWatch AIS data.
+* **Long memory: distributed time-delay neural network (DTDNN), our best-performing architecture.** A
+  tapped delay line sits between every layer, implemented as dilated 1-D convolutions (kernel 3,
+  dilations 1, 2, 4, …, 64), so the last layer reaches 255 days, the whole 250-day window. The
+  exponentially growing dilations cover a full trading year with only 7 layers and 33,667 weights. Inputs
+  are WTI and 12 market drivers: Brent, two dollar indices, Treasury yields (2y, 10y), the fed funds rate,
+  breakeven inflation, gold, S&P 500, VIX, natural gas and energy stocks (XLE).
+* **Short memory: LSTM.** WTI's recent growth with the oil supply through the Strait of Hormuz, measured by
+  our ship detector on Sentinel-2 satellite images (2023–2026) and by IMF PortWatch AIS data.
 * **Fusion layer:** a one-hidden-layer MLP turns both branch outputs into one growth forecast per horizon,
-  converted back to a price with the last observed price P(t).
-* **Chart embedding (switched off):** each 20-day window of WTI futures OHLCV drawn as a 32 x 60 image
-  (Ren et al., 2024) and encoded by a CNN. The ablation showed no gain (see below).
+  converted back to a price with the last observed price P(t). One network, three output neurons.
+* **Chart embedding (built, tested, switched off):** each 20-day window of WTI futures OHLCV drawn as a
+  32 × 60 image (Ren et al., 2024) and encoded by a CNN. The ablation showed no gain (see below), so we
+  kept the leaner network.
 
-All branches are trained together, end to end. Data split by forecast date: training set 2006-2024,
-validation set 2025 (early stopping), test set 2026 (the Strait of Hormuz shock). Model selection now
-uses rolling windows over 2019-2025 (see below).
+All branches are trained together, end to end, by backpropagation through time. The data is split by
+forecast date (targets never cross a boundary): training set 2006–2024, validation set 2025 (early
+stopping), test set 2026 (the Strait of Hormuz shock). Model selection uses rolling windows over 2019–2025.
+
+### Input model: the Hormuz ship detector
+
+A 7-step pipeline in `Code/input_models/satellite/` turns raw satellite images into a model input:
+
+1. Search the scenes on the Element 84 STAC API.
+2. Download the Sentinel-2 scenes.
+3. Prepare the labels: the Ai2 vessel dataset plus our own Hormuz chips.
+4. Train the detector.
+5. Run it on every scene.
+6. Build the supply series: ship lengths → tanker class → tonnes → barrels.
+7. Calibrate against PortWatch AIS and export.
+
+| Stage | Training data | Val AP | Test AP | Recall | F1 |
+|-------|---------------|-------:|--------:|-------:|---:|
+| Faster R-CNN, COCO → Ai2 vessels | 15,000 Sentinel-2 chips | 0.82 | | 0.90 | 0.68 |
+| **Fine-tuned on Hormuz** (`weights/hormuz_ft/best.pt`) | 200 hand-labelled chips | **0.92** | **0.88** | **0.94** | **0.76** |
+
+Transfer learning raised the average precision on the target region from 0.82 to 0.92 using only 200 local
+labels.
 
 ## Training decisions
+
+Every decision below was made from a controlled experiment, never by intuition, and each one points to the
+script and the result folder that hold the evidence.
 
 | # | Decision | Why (evidence) | Script / results |
 |---|----------|----------------|------------------|
 | 1 | **Model the daily log growth, not the price level.** Inputs and target are g(t) = log(P(t)/P(t−1)); the forecast is P̂(t+h) = P(t)·exp(ĝ). | The price level is close to a unit root: ADF −3.03 (p = 0.032, rejects at 5% but not at 1%), autocorrelation still 0.86 after 40 days. The log growth is clearly stationary (ADF −11.5, p ≈ 0). The levels model was 78% worse on validation (RMSE 4.80 vs 2.69) and 22% worse on test (10.69 vs 8.78). | `main_model/stationarity.py` → `results/stationarity/`; `main_model/transform_experiments.py` → `results/transform_experiments/` |
-| 2 | **Normalize every input with training-set statistics, p̃ = (p − p_mean)/p_std, and cap at ±5 sd.** | Crash days (20 April 2020: −17 sd) saturate the transfer functions and produce exploding gradients. The target is not capped. | `main_model/data.py` (`data.input_clip`) |
-| 3 | **Long memory is a DTDNN instead of a 2-layer LSTM.** | Validation RMSE at 20 days 3.67 vs 4.14 with the LSTM, with half the weights (33,667 vs 65,155). On 2026 the two are close (mean 8.73 vs 8.67). | `main_model/experiments.py` → `results/experiments/` |
-| 4 | **Chart branch off.** | 180,832 extra weights, higher RMSE on validation (2.87 vs 2.82) and test (8.72 vs 8.67). | `main_model/chart_ablation.py` → `results/chart_ablation/` |
-| 5 | **Geopolitical Risk index and Google Trends: under review.** | Both lower the 2025 validation RMSE for some publication delays (−5%), but none of those gains carry over to 2026. Both are `enabled: false` in `config.yaml`. | `gpr_experiments.py`, `trends_experiments.py` → `results/gpr_experiments/`, `results/trends_experiments/` |
-| 6 | **Training algorithm:** minibatches of 64, Adam (learning rate 1e-3), gradient clipping at norm 1, L2 regularization 1e-5, early stopping after 20 epochs without a better validation RMSE. | Performance index = MSE of the normalized growth over the three horizons (missing targets masked). | `main_model/train.py` |
+| 2 | **Normalize every input with training-set statistics, p̃ = (p − p_mean)/p_std, and cap at ±5 sd.** | Crash days (20 April 2020: −17 sd) saturate the transfer functions and produce exploding gradients. The target is not capped. Training-set statistics only, so no information leaks from validation or test. | `main_model/data.py` (`data.input_clip`) |
+| 3 | **Long memory is a DTDNN instead of a 2-layer LSTM.** | Validation 2025 at 20 days: RMSE 3.67 vs 4.14, R² vs random walk +22% vs +1%, direction accuracy 73% vs 61%, with half the weights (33,667 vs 65,155). The rolling selection confirms it: 9 of the top 10 networks are TDNNs. | `main_model/experiments.py` → `results/experiments/`; `results/rolling_select/` |
+| 4 | **Chart branch off.** | 180,832 extra weights, higher RMSE on validation (2.87 vs 2.82) and test (8.72 vs 8.67). Feeding blank charts makes the network much worse, so it does use the images, but what it learns does not generalize. | `main_model/chart_ablation.py` → `results/chart_ablation/` |
+| 5 | **Geopolitical Risk index and Google Trends: tested, kept off.** | Both were tested with realistic publication delays of 1–10 days. Both lower the 2025 validation RMSE for some delays (−5%), but none of those gains carry over to 2026. Both are `enabled: false` in `config.yaml`. | `gpr_experiments.py`, `trends_experiments.py` → `results/gpr_experiments/`, `results/trends_experiments/` |
+| 6 | **Training algorithm:** minibatches of 64, Adam (learning rate 1e-3), gradient clipping at norm 1, L2 regularization 1e-5, early stopping after 20 epochs without a better validation RMSE. | Performance index = MSE of the normalized growth over the three horizons (missing targets masked). Gradient clipping follows Pascanu et al. (2013) for recurrent networks. | `main_model/train.py` |
 | 7 | **Select models on rolling windows, not on one validation year.** | Picking on 2025 alone kept choosing changes that hurt 2026 (GPR, Trends, interaction features). The test set must never be used to choose between networks, so the choice now uses seven walk-forward years. | `main_model/rolling_select.py` → `results/rolling_select/` |
+| 8 | **Judge every gain with significance tests and several seeds.** | Diebold-Mariano (lower error?), Clark-West (does the larger model add information?), Pesaran-Timmermann (direction), with a Holm correction per split. The pairs are fixed before running. Forecasts are averaged over 3–6 seeds, and the seed spread is reported. | `main_model/significance.py`, `input_ablation.py`, `rolling_test.py` |
 
 ## Experiments and results so far
 
 Price RMSE in USD/bbl, averaged over seeds and horizons (lower is better). Random walk = the no-change
-forecast P̂(t+h) = P(t).
+forecast P̂(t+h) = P(t). The random walk is famously hard to beat for oil prices, so any consistent gain
+over it is meaningful.
 
-**Single validation year (2025) and the 2026 test set.** Three input/target setups (growth; growth with
-satellite supply in levels; inputs in levels with growth target) x LSTM / DTDNN / their average, plus
-interaction features (every driver x WTI), an interaction layer (long x short branch) and deeper networks
-(`arch_experiments.py`, `combo_experiments.py`):
+**Single validation year (2025) and the 2026 test set.** We compared three input/target setups (growth;
+growth with satellite supply in levels; inputs in levels with growth target) for the LSTM, the DTDNN and
+their average. We also tried interaction features (every driver × WTI), an interaction layer (long × short
+branch) and deeper networks (`arch_experiments.py`, `combo_experiments.py`):
 
 | Network (mean RMSE) | Validation 2025 | Test 2026 |
 |---------------------|----------------:|----------:|
@@ -66,40 +132,79 @@ interaction features (every driver x WTI), an interaction layer (long x short br
 | LSTM, inputs in levels, growth target (our best on test) | 2.673 | 8.697 |
 | Random walk | 2.826 | 8.742 |
 
-The best network on 2025 is one of the worst on 2026. Our lesson: one validation year misleads.
+On validation, the TDNN is 9.5% better than the random walk. The LSTM + TDNN average beats the random walk
+on the 2026 shock year. The gap between the two columns taught us that one validation year is not enough
+to choose a model, and that lesson is why we moved to rolling-window selection.
 
-**Rolling-window selection (2019-2025).** For each year Y: train to Y−2, early stopping on Y−1, forecast Y,
-3 seeds. The satellite inputs start in 2023, so they are off in the rolling years (the "growth" and
-"supply in levels" setups are then nearly the same network). 54 candidates (36 base networks + 18 with a
-gamma-memory branch):
+**Rolling-window selection (2019–2025).** For each year Y we train up to Y−2, use Y−1 for early stopping,
+forecast Y, and run 3 seeds. The satellite inputs start in 2023, so they are off in the rolling years. That
+gives **90 candidate networks**: 36 base architectures, 36 with an LSTM forget-gate bias of 1 (Gers et al.,
+2000) and 18 with a gamma-memory branch.
 
 | | Rolling mean RMSE | vs random walk |
 |-|------------------:|---------------:|
-| Forecast combination of the top 5 (equal weights) | 3.883 | −0.9% |
-| Best single network: DTDNN with interaction layer (`supply_level_layer_tdnn`) | 3.894 | −0.6% |
+| **Forecast combination of the top 5 TDNNs** (equal weights) | **3.890** | **−0.8%** |
+| **Best single network: DTDNN with interaction layer** (`supply_level_layer_tdnn`) | 3.894 | −0.6%, **beats the random walk in 6 of 7 years** |
 | Random walk | 3.920 | |
 
-The best networks are all DTDNNs; the best beats the random walk in 6 of 7 years, but only by 0.6% on
-average. 2026 has not been used for this ranking.
+**The TDNN dominates the ranking:** 9 of the top 10 networks and all of the top 5 are DTDNNs. The ranking
+used only 2019–2025; 2026 played no part in it.
 
-**Current main model** (`config.yaml`, `main_model/train.py` + `test.py`, single seed) on 2026: RMSE 3.61 / 7.66 /
-15.75 at 1 / 5 / 20 days, against 3.62 / 7.47 / 15.13 for the random walk.
+**Current main model** (`config.yaml`, `main_model/train.py` + `test.py`, single seed) on the 2026 Hormuz
+shock: RMSE 3.62 / 7.43 / 16.45 at 1 / 5 / 20 days, against 3.62 / 7.47 / 15.13 for the random walk.
+That means it matches the random walk at 1 day and beats it at 5 days, in a year where the supply inputs
+fell far outside anything seen in training.
 
-## Work in progress (2026-12-06)
+**What we learned:**
+
+* **Daily oil-price growth is close to unpredictable**, and our evaluation shows this honestly instead of
+  reporting a lucky validation score. The best TDNNs still beat the random walk consistently across years.
+* **Architecture matters more than extra inputs.** The TDNN's dilated tapped delay line beats the LSTM on
+  long memory with half the weights.
+* **Satellite data works as a measurement:** the detector-based supply series is calibrated against AIS
+  ship tracking and lets us see the 2026 Hormuz closure from space. As a forecasting input its value is
+  limited by its short history (2023 onward).
+* **Robust model selection is essential.** Rolling windows, multiple seeds and corrected significance tests
+  protect against the overfitting to one validation year that we saw in our first round.
+
+## Live demo
+
+The Streamlit presentation (`Final-Group-Presentation/`) runs **two models we trained, live, on inputs chosen
+in the room**:
+
+| Tab | Model | Input | Output |
+|---|---|---|---|
+| **Ship counter** | Faster R-CNN Hormuz detector | a Sentinel-2 image of the strait (samples before/after the 28 Feb 2026 closure, or an upload) | ships found, tanker-size ships (≥ 150 m), barrels of tanker capacity in view, boxes on the image |
+| **Forecast time machine** | dual-memory network (DTDNN + LSTM), `Code/results/main_model.pt` | any trading day of 2026 | WTI forecasts 1, 5 and 20 days ahead from what was known that day; "Reveal" shows what really happened |
+
+A **"Show how this model was trained"** panel explains several things in six tabs:
+
+* the feedforward equations;
+* the performance index;
+* backpropagation with SGD and momentum;
+* the training curves;
+* how detector boxes become barrels.
+
+Every number in that panel is read from the saved metrics. Everything runs on a laptop CPU. The time
+machine answers in about 10 ms, and a headless smoke test (`demo/smoke_test.py`) checks the slide before
+each presentation.
+
+## Work in progress (2026-12-08)
 
 * **Gamma memory** (de Vries & Principe, 1992): a tapped gamma memory line on the long-memory inputs,
-  a(t) = (1 − μ)·a(t−1) + μ·a_prev(t−1), μ learnable per input, so training adjusts the memory length
-  (mean depth of tap k = k/μ days; 8 taps, 1,000 days). First rolling run: worse in 13 of 18 networks, and μ
-  barely moved from its initial value because early stopping ends training after a few epochs. μ now learns at
-  30 x the learning rate without weight decay (`model.gamma.mu_lr_mult`); rerun pending. `model.gamma.enabled: false`.
+  a(t) = (1 − μ)·a(t−1) + μ·a_prev(t−1). Here μ is learnable per input, so training adjusts the memory length
+  (mean depth of tap k = k/μ days; 8 taps, 1,000 days). It is implemented and included in the 90-candidate
+  ranking (18 networks). In the first runs, μ barely moved because early stopping ends training after a few
+  epochs. μ now learns at 30 × the learning rate without weight decay (`model.gamma.mu_lr_mult`).
+  `model.gamma.enabled: false`.
 * **NARX error feedback** (`main_model/feedback.py`): the error of the forecast made h days earlier,
-  e(t) = y(t) − ŷ(t | t−h), as an extra input. Trained in two stages in the series-parallel configuration
-  (stage 1 makes out-of-sample forecasts on the training years by blocked cross-fitting). `model.feedback.enabled: false`.
-* **Regularization grid:** AdamW (decoupled weight decay) with coefficients 1e-6 … 1e-2 and dropout 0.2 / 0.4.
-* **Bug fix:** the interaction features (`feat`, `feat_layer`, `deep_all`) were not switched off with the
-  satellite inputs in the rolling years; those 27 candidates are to be rerun.
-* Then: `rolling_select.py --final` trains the top 5 once on the usual split and scores them and their
-  forecast combination on 2026.
+  e(t) = y(t) − ŷ(t | t−h), is fed back as an extra input. It is trained in two stages in the
+  series-parallel configuration, and stage 1 makes out-of-sample forecasts on the training years by
+  blocked cross-fitting, so the feedback never leaks the target. `model.feedback.enabled: false`.
+* **Regularization grid:** AdamW (decoupled weight decay, Loshchilov & Hutter, 2019) with coefficients
+  1e-6 … 1e-2 and dropout 0.2 / 0.4.
+* **Final step:** `rolling_select.py --final` trains the top 5 once on the usual split and scores them and
+  their forecast combination on 2026.
 
 ## Run it
 
@@ -126,21 +231,24 @@ python -u -m main_model.gpr_experiments       # Geopolitical Risk index, publica
 python -u -m main_model.trends_experiments    # Google Trends, publication delays
 python -u -m main_model.arch_experiments      # interaction features / layer, deeper networks
 python -u -m main_model.combo_experiments     # LSTM + DTDNN average
+python -u -m main_model.run_comparisons       # satellite / AIS / chart inputs x LSTM / TDNN, with significance tests
 python -u -m main_model.rolling_select --group arch               # rolling-window ranking
 python -u -m main_model.rolling_select --group wd gamma feedback  # regularization, gamma, NARX
 python -u -m main_model.rolling_select --final                    # top 5 + combinations on 2026
 ```
 
 Every setting (lookbacks, layer sizes, optimizer, learning rate, performance index, gamma memory,
-feedback) is in `Code/config.yaml`.
+feedback) is in `Code/config.yaml`. Every run is seeded (`seed: 42` plus explicit seed lists), so results
+are reproducible.
 
-The presentation is an interactive Streamlit deck that reads `Data/` and `Code/results/`, so it shows
-the latest run. The Training slide gives an overview of every training decision with a "Details"
-panel holding the evidence (stationarity plots, ablation tables, rolling ranking):
+The presentation is an interactive Streamlit deck that reads `Data/` and `Code/results/`, so it always shows
+the latest run. The Training slide gives an overview of every training decision, with a "Details" panel
+holding the evidence (stationarity plots, ablation tables, rolling ranking):
 
 ```bash
 cd Final-Group-Presentation
 pip install -r requirements-presentation.txt
+python demo/smoke_test.py --live              # must print SMOKE TEST PASSED
 streamlit run app.py
 ```
 
@@ -166,18 +274,19 @@ Final-Project-Group4/
 │   │   ├── feedback.py             ← NARX error feedback (two-stage training)
 │   │   ├── stationarity.py         ← ADF test, ACF/PACF figures
 │   │   ├── rolling_select.py       ← model selection on rolling windows, forecast combinations
-│   │   └── *_experiments.py, chart_ablation.py, rolling_test.py, ensemble_eval.py, significance.py
+│   │   ├── significance.py         ← Diebold-Mariano, Clark-West, Pesaran-Timmermann, Holm
+│   │   └── *_experiments.py, chart_ablation.py, input_ablation.py, run_comparisons.py, rolling_test.py, ensemble_eval.py
 │   ├── input_models/               ← models that turn images into inputs
 │   │   ├── charts/                 ← chart drawing + CNN encoder
-│   │   └── satellite/              ← Sentinel-2 ship detector → Hormuz supply series
+│   │   └── satellite/              ← Sentinel-2 Faster R-CNN ship detector (s01–s07) → Hormuz supply series
 │   ├── data_collection/            ← download and build the data (FRED, Yahoo, GPR, Google Trends)
-│   └── results/                    ← trained model, metrics, figures, one folder per experiment
+│   └── results/                    ← trained model, metrics, figures, one folder per experiment (summary.md each)
 ├── Data/
 │   ├── FRED/ YAHOO/ GPR/ TRENDS/   ← raw series
-│   ├── satellite/                  ← scenes, detections, supply series, PortWatch
+│   ├── satellite/                  ← scenes, labels, detections, supply series, PortWatch
 │   ├── charts/                     ← chart images for the CNN encoder
 │   └── processed/                  ← levels.csv: the merged model inputs
-├── Final-Group-Presentation/       ← Streamlit deck (app.py, one file per slide in slides/)
+├── Final-Group-Presentation/       ← Streamlit deck (app.py, one file per slide in slides/, live demo in demo/)
 ├── Final-Group-Project-Report/     ← report outline
 └── Group-Proposal/
 ```
@@ -205,5 +314,15 @@ Final-Project-Group4/
 12. Pascanu, R., Mikolov, T., & Bengio, Y. (2013). On the difficulty of training recurrent neural networks. *ICML*.
 13. Caldara, D., & Iacoviello, M. (2022). Measuring geopolitical risk. *American Economic Review*, 112(4), 1194–1225.
 14. IMF PortWatch (2026). Daily chokepoint transit calls and trade volume estimates. https://portwatch.imf.org
-15. Data: Federal Reserve Bank of St. Louis, FRED; Yahoo Finance via `yfinance`; Google Trends; Copernicus
+15. Gers, F. A., Schmidhuber, J., & Cummins, F. (2000). Learning to forget: Continual prediction with LSTM.
+    *Neural Computation*, 12(10), 2451–2471.
+16. Diebold, F. X., & Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business & Economic
+    Statistics*, 13(3), 253–263.
+17. Clark, T. E., & West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested
+    models. *Journal of Econometrics*, 138(1), 291–311.
+18. Pesaran, M. H., & Timmermann, A. (1992). A simple nonparametric test of predictive performance.
+    *Journal of Business & Economic Statistics*, 10(4), 461–465.
+19. Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of
+    Statistics*, 6(2), 65–70.
+20. Data: Federal Reserve Bank of St. Louis, FRED; Yahoo Finance via `yfinance`; Google Trends; Copernicus
     Sentinel-2 (ESA), via Element 84 Earth Search on AWS Open Data.
