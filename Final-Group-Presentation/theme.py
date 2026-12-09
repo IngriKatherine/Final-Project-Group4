@@ -112,6 +112,12 @@ def add_split_bands(fig: go.Figure, start=None, end=None, labels: bool = True, r
 CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0');
+
+/* Icons in hand-written HTML: a span with class ms holding a Material Symbols name, e.g. oil_barrel. */
+.ms {{ font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; line-height: 1;
+      letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
+      font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased; }}
 
 :root {{
   --ink: {INK}; --ink-2: {INK_2}; --muted: {MUTED}; --rule: {RULE};
