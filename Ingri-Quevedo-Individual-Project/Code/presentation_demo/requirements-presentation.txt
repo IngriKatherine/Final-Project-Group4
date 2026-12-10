@@ -1,0 +1,21 @@
+# Everything the presentation app (app.py) needs, on its own:
+#     cd Final-Group-Presentation
+#     pip install -r requirements-presentation.txt
+# The app reads ../Data and ../Code (config.yaml, results/, input_models/satellite/), so keep this
+# folder next to them. Versions follow the course's Streamlit examples (Data-Visualization/streamlit).
+
+streamlit==1.60.0
+plotly==6.2.0
+# Streamlit 1.60's web server breaks with starlette >= 1.5: images fail to load
+# with "Expected ASGI message 'http.response.start', but got 'http.response.body'".
+starlette>=0.40,<1.5
+numpy>=1.26
+pandas>=2.1
+pyyaml>=6.0
+# Live demos (demo/ui.py, slides 4 and 7) runs our two trained networks on the CPU.
+# Install the CPU build of torch if there is no GPU: https://pytorch.org/get-started/locally/
+torch>=2.2
+torchvision>=0.17
+pillow>=10
+scipy>=1.11
+openpyxl>=3.1            # the forecasting network reads the GPR index (.xlsx)
