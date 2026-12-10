@@ -35,13 +35,15 @@ the note at the top of `mywork.py` explains how to check it out.
 
 Run order (from the old project layout): `09_image_cnn.py`, then `22`, `23`, `24`.
 
-## Part 2: the chart input of the main model
+## Part 2: testing the chart input of the main model
+
+Ingri built the chart branch into the main model from my code: `imaging_image_cnn.py` became
+`input_models/charts/imaging.py`, and `chart_cnn.py` uses the convolution blocks of my replication.
+Those team files (`build_charts.py`, `chart_cnn.py`) are in the group repository, not here. My part
+was to test whether the branch helps.
 
 | File | What it does |
 |---|---|
-| `build_charts.py` | Draws the chart image for every day (`Data/charts/wti_charts.npz`) |
-| `imaging.py` | The image drawing code, moved into `input_models/charts/` for the main model |
-| `chart_cnn.py` | The CNN encoder: two convolution blocks and a dense layer of 32 neurons that feed the fusion layer |
 | `chart_ablation.py` | Trains the main model with and without the chart (3 seeds) and scores it with blank charts |
 | `significance.py` | Diebold-Mariano, Clark-West, Pesaran-Timmermann tests and Holm's correction |
 
