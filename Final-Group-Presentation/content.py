@@ -23,8 +23,8 @@ ROLES = {
     "aidan": "Aidan",
 }
 
-# TODO: paste the GitHub URL once the repository is public.
-REPO_URL = "https://github.com/<owner>/Final-Project-Group4"
+# GitHub repository of the project.
+REPO_URL = "https://github.com/IngriKatherine/Final-Project-Group4"
 
 GOAL = "Forecast the price of crude oil (WTI) one day, one week and one month ahead, with one neural network."
 
