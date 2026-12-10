@@ -12,6 +12,7 @@ Code/ folder, or pointed at it with --code-dir.
 
 Steps (main model, current repository layout)
     charts          draw the 32 x 60 chart image for every day       data_collection.build_charts
+                    (team script by Ingri, built on my imaging code)
     chart-ablation  main model with and without the chart branch     main_model.chart_ablation
     experiments     OHLCV numbers and TDNN long memory variants       main_model.experiments
     comparisons     satellite / AIS / chart inputs, LSTM vs TDNN,     main_model.run_comparisons
@@ -38,7 +39,7 @@ from pathlib import Path
 
 STEPS = {
     "charts": {
-        "what": "Draw the chart image for every day (Data/charts/wti_charts.npz)",
+        "what": "Draw the chart image for every day (team script, uses my imaging code)",
         "cmds": [["-m", "data_collection.build_charts"]],
         "layout": "main",
     },
