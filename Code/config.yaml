@@ -74,6 +74,12 @@ data:
       TR_HORMUZ: Strait of Hormuz
       TR_BRENT: brent crude
 
+  # K3v futures-curve states (fast / slow factor, stress probability, weekly change of the level), long
+  # memory, refitted per period on 2000 .. train_end (input_models/curve/kim_rolling.py; main_model/data.py).
+  # rolling_select modifier "kalman" turns it on.
+  kalman:
+    enabled: false
+
   # Transformations (main_model/data.py), growth | level per input group:
   #   growth  prices / indices log(x[t]/x[t-1]); rates x[t]-x[t-1]; supply and GPR log1p growth
   #   level   the raw value (standardised)

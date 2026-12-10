@@ -65,6 +65,14 @@ information a chart is drawn from, added to x_short:
   OHLC_VOL_CHG    log(volume / 20-day mean volume)  unusual trading activity
 Values that cannot be computed (non-positive prices in April 2020, missing volume) are set to the
 training mean, and standardised values are clipped to +-5.
+
+Optional (data.kalman.enabled: true): filtered states of the K3v futures-curve model
+(input_models/curve/kim_rolling.py), refitted per period on 2000 .. split.train_end, so the states of the
+validation and test rows are out of sample. Four long-memory inputs: chi_f (fast factor, the front
+spread), chi_s (slow factor, inventories), p_stress (filtered probability of the high-variance regime)
+as levels, and the weekly change of xi (the random-walk level). Each day gets the states of the latest
+week that ended strictly before it (the previous Friday), so nothing from the same week leaks in.
+Days before the first filtered week get the training mean (0 after scaling).
 """
 from __future__ import annotations
 
@@ -152,6 +160,24 @@ def ohlcv_features(cfg: dict, dates: pd.DatetimeIndex) -> pd.DataFrame:
     return m.set_index(dates)[OHLCV_COLUMNS]
 
 
+KALMAN_COLUMNS = ["KAL_chi_f", "KAL_chi_s", "KAL_p_stress", "KAL_d_xi"]
+
+
+def kalman_states(cfg: dict, dates: pd.DatetimeIndex) -> pd.DataFrame:
+    """K3v filtered states from the refit on 2000 .. split.train_end, as of the previous week's close."""
+    fit_end = int(str(cfg["split"]["train_end"])[:4])
+    f = path(cfg, "results_dir", "curve", "rolling", f"states_K3v_fit{fit_end}.csv")
+    if not f.exists():
+        raise SystemExit(f"{f} missing: run python -m input_models.curve.kim_rolling --fit-end {fit_end}")
+    st = pd.read_csv(f, index_col=0, parse_dates=True)
+    w = pd.DataFrame({"KAL_chi_f": st.chi_f, "KAL_chi_s": st.chi_s, "KAL_p_stress": st.p_stress,
+                      "KAL_d_xi": st.xi.diff()}).dropna()
+    m = pd.merge_asof(pd.DataFrame({"d": dates.astype("datetime64[ns]")}),
+                      w.rename_axis("d").reset_index().astype({"d": "datetime64[ns]"}),
+                      on="d", direction="backward", allow_exact_matches=False)
+    return m.drop(columns="d").set_index(dates)
+
+
 def _block(dates: pd.DatetimeIndex, cfg: dict) -> np.ndarray:
     tr, va = pd.Timestamp(cfg["split"]["train_end"]), pd.Timestamp(cfg["split"]["val_end"])
     return np.select([dates <= tr, dates <= va], [0, 1], 2)
@@ -210,6 +236,9 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     use_ohlcv = cfg["model"]["short_memory"].get("ohlcv_features", False)
     if use_ohlcv:
         short = pd.concat([short, ohlcv_features(cfg, levels.index)], axis=1)
+    use_kalman = cfg["data"].get("kalman", {}).get("enabled", False)
+    if use_kalman:
+        long = pd.concat([long, kalman_states(cfg, levels.index)], axis=1)
     long, short, levels = long.iloc[1:], short.iloc[1:], levels.iloc[1:]
     dates = levels.index
     block = _block(dates, cfg)
@@ -249,6 +278,9 @@ def prepare(cfg: dict, stats: dict | None = None) -> Prepared:
     if use_ohlcv:                                   # missing -> training mean (0), extremes clipped
         k = [short.columns.get_loc(c) for c in OHLCV_COLUMNS]
         x_short[:, k] = np.clip(np.nan_to_num(x_short[:, k], nan=0.0), -5, 5)
+    if use_kalman:                                  # before the first filtered week -> training mean (0)
+        k = [long.columns.get_loc(c) for c in KALMAN_COLUMNS]
+        x_long[:, k] = np.nan_to_num(x_long[:, k], nan=0.0)
     if supply_growth:                               # pass-day jumps in otherwise-zero growth series
         k = [short.columns.get_loc(c) for c in SUPPLY_GROWTH_COLUMNS]
         x_short[:, k] = np.clip(x_short[:, k], -5, 5)

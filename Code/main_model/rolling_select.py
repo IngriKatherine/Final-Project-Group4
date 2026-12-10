@@ -23,6 +23,8 @@ Candidate names: a base model, optionally followed by modifiers joined with "__"
              fb_err                    past forecast errors (two stages) as extra long-memory inputs
              fb_err_gamma              past errors through their own gamma memory
              fb_both_gamma             past forecasts and errors through their own gamma memory
+             kalman                    K3v futures-curve states as extra long-memory inputs (data.kalman;
+                                       refitted per year on 2000 .. Y-2, input_models/curve/kim_rolling.py)
   e.g. supply_level_feat_layer_tdnn__adamw_wd0.0001_do0.4__gamma
 
 Groups (--group)
@@ -31,6 +33,7 @@ Groups (--group)
   gamma     gamma and gammalong on --base models
   fgate     fgate1 and fgate2 on --base models (every model has the short-memory LSTM)
   feedback  fb_err, fb_err_gamma, fb_both_gamma on --base models
+  kalman    kalman on --base models (needs the kim_rolling fits for every Y-2 first)
   --base defaults to the 3 best base models of the current ranking (run --group arch first).
 
 Final check and ensembles (--final): the top --top (5) candidates of the rolling ranking are trained
@@ -94,11 +97,12 @@ MODS.update({
     "fb_err": {"model.feedback.enabled": True, "model.feedback.kind": "error", "model.feedback.memory": "long"},
     "fb_err_gamma": {"model.feedback.enabled": True, "model.feedback.kind": "error", "model.feedback.memory": "gamma"},
     "fb_both_gamma": {"model.feedback.enabled": True, "model.feedback.kind": "both", "model.feedback.memory": "gamma"},
+    "kalman": {"data.kalman.enabled": True},
 })
 FEEDBACK_MODS = {"fb_err", "fb_err_gamma", "fb_both_gamma"}
 GROUP_MODS = {"wd": [m for m in MODS if m.startswith("adamw_")], "gamma": ["gamma", "gammalong"],
               "fgate": ["fgate1", "fgate2"],
-              "feedback": sorted(FEEDBACK_MODS)}
+              "feedback": sorted(FEEDBACK_MODS), "kalman": ["kalman"]}
 
 
 def out(cfg: dict, *parts):
